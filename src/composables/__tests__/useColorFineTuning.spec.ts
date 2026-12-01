@@ -1,5 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { applyAdjustment, isAdjusted, NO_ADJUSTMENT } from '../useColorFineTuning'
+import {
+  applyAdjustment,
+  buildChromaGradient,
+  buildHueGradient,
+  buildLightnessGradient,
+  isAdjusted,
+  NO_ADJUSTMENT,
+} from '../useColorFineTuning'
 import { oklchToRgb, type Oklch } from '../useColorMath'
 
 const BASE: Oklch = { l: 0.6, c: 0.15, h: 250 }
@@ -51,5 +58,15 @@ describe('isAdjusted', () => {
     expect(isAdjusted({ l: 0.1, c: 0, h: 0 })).toBe(true)
     expect(isAdjusted({ l: 0, c: 0.1, h: 0 })).toBe(true)
     expect(isAdjusted({ l: 0, c: 0, h: 1 })).toBe(true)
+  })
+})
+
+describe('slider gradients', () => {
+  const GRADIENT_PATTERN = /^linear-gradient\(to right, (#[0-9a-f]{6}(, )?)+\)$/
+
+  it('builds valid CSS linear-gradients with hex stops for lightness, chroma, and hue', () => {
+    expect(buildLightnessGradient(0.14, 260)).toMatch(GRADIENT_PATTERN)
+    expect(buildChromaGradient(0.55, 260)).toMatch(GRADIENT_PATTERN)
+    expect(buildHueGradient(0.55, 0.14)).toMatch(GRADIENT_PATTERN)
   })
 })

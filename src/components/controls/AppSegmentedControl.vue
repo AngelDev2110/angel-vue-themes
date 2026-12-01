@@ -21,7 +21,12 @@ defineEmits<{ 'update:modelValue': [value: string] }>()
       :class="{ 'app-segmented-control__option--active': option.value === modelValue }"
       @click="$emit('update:modelValue', option.value)"
     >
-      <component :is="option.icon" v-if="option.icon" class="app-segmented-control__icon" aria-hidden="true" />
+      <component
+        :is="option.icon"
+        v-if="option.icon"
+        class="app-segmented-control__icon"
+        aria-hidden="true"
+      />
       {{ option.label }}
     </button>
   </div>
@@ -30,35 +35,41 @@ defineEmits<{ 'update:modelValue': [value: string] }>()
 <style scoped>
 .app-segmented-control {
   display: inline-flex;
-  flex-wrap: wrap;
-  padding: 0.2rem;
-  border-radius: 0.5rem;
-  background-color: var(--color-surface);
-  border: 1px solid color-mix(in oklch, var(--color-text) 12%, transparent);
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: calc(var(--radius-sm) + 3px);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
 }
 
 .app-segmented-control__option {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.35rem;
-  padding: 0.35rem 0.7rem;
+  min-height: 1.75rem;
+  padding: 0.3rem 0.7rem;
   border: none;
-  border-radius: 0.35rem;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: color-mix(in oklch, var(--color-text) 65%, transparent);
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1;
+  text-transform: capitalize;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
-    color 0.15s ease;
+    color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .app-segmented-control__icon {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.875rem;
+  height: 0.875rem;
   flex-shrink: 0;
 }
 
@@ -69,6 +80,7 @@ defineEmits<{ 'update:modelValue': [value: string] }>()
 .app-segmented-control__option--active {
   background-color: var(--color-primary);
   color: var(--color-on-primary);
+  box-shadow: var(--shadow-button);
 }
 
 .app-segmented-control__option--active:hover {

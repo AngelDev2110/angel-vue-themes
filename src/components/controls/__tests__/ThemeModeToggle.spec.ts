@@ -110,4 +110,21 @@ describe('ThemeModeToggle', () => {
     wrapper.unmount()
     outside.remove()
   })
+
+  it('navigates and selects a mode using ArrowDown and Enter on the dropdown trigger', async () => {
+    const wrapper = mount(ThemeModeToggle, { attachTo: document.body })
+    const store = usePaletteStore()
+    store.setThemeMode('light')
+    await wrapper.vm.$nextTick()
+
+    const trigger = wrapper.get('.theme-mode-toggle__trigger')
+    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    await trigger.trigger('keydown', { key: 'ArrowDown' })
+    await trigger.trigger('keydown', { key: 'Enter' })
+
+    expect(store.themeModePreference).toBe('dark')
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
 })

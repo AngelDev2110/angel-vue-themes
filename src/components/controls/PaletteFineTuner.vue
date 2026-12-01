@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { RotateCcw } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
 import {
+  buildChromaGradient,
+  buildHueGradient,
+  buildLightnessGradient,
   isAdjusted,
   NO_ADJUSTMENT,
   type OklchAdjustment,
 } from '../../composables/useColorFineTuning'
+import { formatRoleLabel, getPaletteRoleNames } from '../../composables/useSemanticPalette'
 import AppChipButton from './AppChipButton.vue'
 
 const store = usePaletteStore()
@@ -27,29 +32,42 @@ const FULL_HUE_CIRCLE = 360
 interface Specimen {
   index: number
   number: string
+  roleLabel: string
   hex: string
   l: number
   c: number
   h: number
   adjusted: boolean
+  lightnessTrack: string
+  chromaTrack: string
+  hueTrack: string
 }
 
-const specimens = computed<Specimen[]>(() =>
-  store.paletteOklch.map((base, index) => {
+const specimens = computed<Specimen[]>(() => {
+  const roleNames = getPaletteRoleNames(store.harmonyType, store.paletteOklch.length)
+
+  return store.paletteOklch.map((base, index) => {
     const adjustment = store.fineTuneAdjustments[index] ?? NO_ADJUSTMENT
+    const l = Math.min(MAX_LIGHTNESS, Math.max(MIN_LIGHTNESS, base.l + adjustment.l))
+    const c = Math.max(MIN_CHROMA, base.c + adjustment.c)
     const h = (((base.h + adjustment.h) % FULL_HUE_CIRCLE) + FULL_HUE_CIRCLE) % FULL_HUE_CIRCLE
+    const role = roleNames[index] ?? `color-${index + 1}`
 
     return {
       index,
       number: String(index + 1).padStart(2, '0'),
+      roleLabel: formatRoleLabel(role),
       hex: store.palette[index] ?? '',
-      l: base.l + adjustment.l,
-      c: base.c + adjustment.c,
+      l,
+      c,
       h,
       adjusted: isAdjusted(adjustment),
+      lightnessTrack: buildLightnessGradient(c, h),
+      chromaTrack: buildChromaGradient(l, h),
+      hueTrack: buildHueGradient(l, c),
     }
-  }),
-)
+  })
+})
 
 function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: Event) {
   const base = store.paletteOklch[specimen.index]
@@ -67,50 +85,76 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
     <li v-for="specimen in specimens" :key="specimen.index" class="fine-tuner__row">
       <div class="fine-tuner__header">
         <span class="fine-tuner__swatch" :style="{ backgroundColor: specimen.hex }" />
-        <span class="fine-tuner__number">SPECIMEN {{ specimen.number }}</span>
+        <span class="fine-tuner__role">{{ specimen.roleLabel }}</span>
+        <span class="fine-tuner__hex">{{ specimen.hex }}</span>
         <AppChipButton
           v-if="specimen.adjusted"
           variant="ghost"
           class="fine-tuner__reset"
           @click="store.resetFineTuneAdjustment(specimen.index)"
         >
+          <RotateCcw class="fine-tuner__reset-icon" aria-hidden="true" />
           Reset
         </AppChipButton>
       </div>
 
       <div class="fine-tuner__sliders">
         <label class="fine-tuner__slider">
-          <span class="fine-tuner__slider-label">L {{ specimen.l.toFixed(2) }}</span>
+          <span class="fine-tuner__slider-meta">
+            <span class="fine-tuner__slider-name">Lightness</span>
+            <span class="fine-tuner__slider-value">{{ specimen.l.toFixed(2) }}</span>
+          </span>
           <input
             type="range"
+            class="fine-tuner__range"
             :min="MIN_LIGHTNESS"
             :max="MAX_LIGHTNESS"
             :step="LIGHTNESS_STEP"
             :value="specimen.l"
+            :style="{
+              '--slider-track': specimen.lightnessTrack,
+              '--slider-thumb': specimen.hex,
+            }"
             @input="onSliderInput(specimen, 'l', $event)"
           />
         </label>
 
         <label class="fine-tuner__slider">
-          <span class="fine-tuner__slider-label">C {{ specimen.c.toFixed(2) }}</span>
+          <span class="fine-tuner__slider-meta">
+            <span class="fine-tuner__slider-name">Chroma</span>
+            <span class="fine-tuner__slider-value">{{ specimen.c.toFixed(2) }}</span>
+          </span>
           <input
             type="range"
+            class="fine-tuner__range"
             :min="MIN_CHROMA"
             :max="MAX_CHROMA"
             :step="CHROMA_STEP"
             :value="specimen.c"
+            :style="{
+              '--slider-track': specimen.chromaTrack,
+              '--slider-thumb': specimen.hex,
+            }"
             @input="onSliderInput(specimen, 'c', $event)"
           />
         </label>
 
         <label class="fine-tuner__slider">
-          <span class="fine-tuner__slider-label">H {{ Math.round(specimen.h) }}&deg;</span>
+          <span class="fine-tuner__slider-meta">
+            <span class="fine-tuner__slider-name">Hue</span>
+            <span class="fine-tuner__slider-value">{{ Math.round(specimen.h) }}&deg;</span>
+          </span>
           <input
             type="range"
+            class="fine-tuner__range"
             :min="MIN_HUE"
             :max="MAX_HUE"
             :step="HUE_STEP"
             :value="specimen.h"
+            :style="{
+              '--slider-track': specimen.hueTrack,
+              '--slider-thumb': specimen.hex,
+            }"
             @input="onSliderInput(specimen, 'h', $event)"
           />
         </label>
@@ -123,7 +167,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
 .fine-tuner {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
+  gap: 0.65rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -132,61 +176,133 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
 .fine-tuner__row {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.6rem 0.75rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
-  border-radius: 0.5rem;
+  gap: 0.65rem;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background-color: var(--color-surface);
+  box-shadow: var(--shadow-card);
 }
 
 .fine-tuner__header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 1.75rem;
 }
 
 .fine-tuner__swatch {
   width: 1.15rem;
   height: 1.15rem;
   flex-shrink: 0;
-  border-radius: 0.3rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-default);
 }
 
-.fine-tuner__number {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+.fine-tuner__role {
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  color: var(--color-text);
+}
+
+.fine-tuner__hex {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .fine-tuner__reset {
   margin-left: auto;
 }
 
+.fine-tuner__reset-icon {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+}
+
 .fine-tuner__sliders {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem 1rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.65rem 0.9rem;
 }
 
 .fine-tuner__slider {
   display: flex;
   flex-direction: column;
-  gap: 0.2rem;
-  flex: 1;
-  min-width: 8rem;
+  gap: 0.35rem;
 }
 
-.fine-tuner__slider-label {
+.fine-tuner__slider-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.35rem;
+}
+
+.fine-tuner__slider-name {
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.fine-tuner__slider-value {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: color-mix(in oklch, var(--color-text) 65%, transparent);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
 }
 
-.fine-tuner__slider input[type='range'] {
+.fine-tuner__range {
+  -webkit-appearance: none;
+  appearance: none;
   width: 100%;
-  accent-color: var(--color-primary);
+  height: 0.5rem;
+  margin: 0.15rem 0;
+  border-radius: var(--radius-pill);
+  background: var(--slider-track);
+  border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
+  cursor: pointer;
+}
+
+.fine-tuner__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--slider-thumb);
+  border: 2px solid #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.28),
+    0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: grab;
+  transition: transform 0.1s ease;
+}
+
+.fine-tuner__range::-webkit-slider-thumb:active {
+  cursor: grabbing;
+  transform: scale(1.12);
+}
+
+.fine-tuner__range::-moz-range-thumb {
+  width: 0.95rem;
+  height: 0.95rem;
+  border-radius: var(--radius-pill);
+  background-color: var(--slider-thumb);
+  border: 2px solid #ffffff;
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.28),
+    0 1px 3px rgb(0 0 0 / 0.3);
+  cursor: grab;
+}
+
+.fine-tuner__range::-moz-range-track {
+  height: 0.5rem;
+  border-radius: var(--radius-pill);
+  background: transparent;
 }
 </style>

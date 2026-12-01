@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  normalizeHexColor,
   hexToRgb,
   rgbToHex,
   rgbToOklch,
@@ -27,6 +28,23 @@ describe('hexToRgb / rgbToHex', () => {
 
   it('round-trips back to the same hex', () => {
     expect(rgbToHex(hexToRgb('#3366cc'))).toBe('#3366cc')
+  })
+})
+
+describe('normalizeHexColor', () => {
+  it('normalizes 6-digit hex values with or without a leading hash', () => {
+    expect(normalizeHexColor('#3366CC')).toBe('#3366cc')
+    expect(normalizeHexColor('3366cc')).toBe('#3366cc')
+  })
+
+  it('expands 3-digit shorthand hex values', () => {
+    expect(normalizeHexColor('#0f8')).toBe('#00ff88')
+    expect(normalizeHexColor('abc')).toBe('#aabbcc')
+  })
+
+  it('returns null for invalid hex strings', () => {
+    expect(normalizeHexColor('#12345')).toBeNull()
+    expect(normalizeHexColor('not-a-color')).toBeNull()
   })
 })
 

@@ -1,9 +1,17 @@
 import { ref, computed } from 'vue'
 import { defineStore } from 'pinia'
 import { useColorMode, useLocalStorage } from '@vueuse/core'
-import { hexToOklch, oklchToHex } from '../composables/useColorMath'
+import {
+  clampChromaToGamut,
+  getContrastRatio,
+  getWcagLevel,
+  hexToOklch,
+  hexToRgb,
+  oklchToHex,
+  type WcagLevel,
+} from '../composables/useColorMath'
 import { generateHarmony, type HarmonyType } from '../composables/useHarmonyGenerator'
-import { mapPaletteToRoles } from '../composables/useSemanticPalette'
+import { formatRoleLabel, mapPaletteToRoles } from '../composables/useSemanticPalette'
 import { generateNeutralRoles, type ThemeMode } from '../composables/useNeutralPalette'
 import { generateStatusRoles } from '../composables/useStatusPalette'
 import { generateOnColorRoles } from '../composables/useOnColorRoles'
@@ -16,6 +24,15 @@ import {
 export type StatusHueMode = 'fixed' | 'dynamic'
 
 export type FineTuneAdjustments = Record<number, OklchAdjustment>
+
+export interface ContrastCheckResult {
+  label: string
+  foreground: string
+  background: string
+  ratio: number
+  level: WcagLevel
+  isRoleCheck: boolean
+}
 
 export interface SavedPalette {
   id: string
@@ -33,6 +50,11 @@ const MAX_HISTORY_LENGTH = 10
 const MAX_SAVED_PALETTES = 20
 const SAVED_PALETTES_STORAGE_KEY = 'palette-editor:saved-palettes'
 const STATUS_HUE_REFERENCE = hexToOklch(DEFAULT_BASE_COLOR).h
+const RANDOM_LIGHTNESS_MIN = 0.48
+const RANDOM_LIGHTNESS_SPAN = 0.18
+const RANDOM_CHROMA_MIN = 0.11
+const RANDOM_CHROMA_SPAN = 0.09
+const FULL_HUE_DEGREES = 360
 
 export const usePaletteStore = defineStore('palette', () => {
   const baseColor = ref(DEFAULT_BASE_COLOR)
@@ -95,6 +117,44 @@ export const usePaletteStore = defineStore('palette', () => {
   const lightThemeVariables = computed(() => buildThemeVariables('light'))
   const darkThemeVariables = computed(() => buildThemeVariables('dark'))
 
+  const contrastChecks = computed<ContrastCheckResult[]>(() => {
+    const fills = { ...semanticPalette.value, ...statusPalette.value }
+    const rolePairs = Object.entries(fills).map(([role, background]) => {
+      const foreground = onColorPalette.value[`on-${role}`]
+      if (foreground === undefined) {
+        throw new Error(`Missing on-color for role "${role}"`)
+      }
+
+      return {
+        label: formatRoleLabel(role),
+        foreground,
+        background,
+        isRoleCheck: true,
+      }
+    })
+
+    const neutralPairs = [
+      {
+        label: 'Body text',
+        foreground: neutralPalette.value.text,
+        background: neutralPalette.value.background,
+        isRoleCheck: false,
+      },
+      {
+        label: 'Text on surface',
+        foreground: neutralPalette.value.text,
+        background: neutralPalette.value.surface,
+        isRoleCheck: false,
+      },
+    ]
+
+    return [...rolePairs, ...neutralPairs].map((pair) => {
+      const ratio = getContrastRatio(hexToRgb(pair.foreground), hexToRgb(pair.background))
+
+      return { ...pair, ratio, level: getWcagLevel(ratio) }
+    })
+  })
+
   function pushToHistory(hex: string) {
     if (history.value[0] === hex) return
 
@@ -141,8 +201,20 @@ export const usePaletteStore = defineStore('palette', () => {
     )
   }
 
+  const isCurrentPaletteSaved = computed(() => savedPalettes.value.some(isSameAsCurrentPalette))
+
+  function randomizeBaseColor() {
+    const candidate = clampChromaToGamut({
+      l: RANDOM_LIGHTNESS_MIN + Math.random() * RANDOM_LIGHTNESS_SPAN,
+      c: RANDOM_CHROMA_MIN + Math.random() * RANDOM_CHROMA_SPAN,
+      h: Math.random() * FULL_HUE_DEGREES,
+    })
+
+    setBaseColor(oklchToHex(candidate))
+  }
+
   function saveCurrentPalette() {
-    if (savedPalettes.value.some(isSameAsCurrentPalette)) return
+    if (isCurrentPaletteSaved.value) return
 
     const entry: SavedPalette = {
       id: crypto.randomUUID(),
@@ -190,9 +262,12 @@ export const usePaletteStore = defineStore('palette', () => {
     themeVariables,
     lightThemeVariables,
     darkThemeVariables,
+    contrastChecks,
     themeModePreference,
     resolvedThemeMode,
+    isCurrentPaletteSaved,
     setBaseColor,
+    randomizeBaseColor,
     setHarmonyType,
     setStatusHueMode,
     setFineTuneAdjustment,

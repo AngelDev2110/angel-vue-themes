@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
-import { Sun, Moon, Monitor } from '@lucide/vue'
+import { Sun, Moon, Monitor, ChevronDown } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
 import AppSegmentedControl from './AppSegmentedControl.vue'
 import AppChipButton from './AppChipButton.vue'
@@ -12,36 +12,91 @@ const THEME_MODE_OPTIONS = [
   { value: 'light', label: 'light', icon: Sun },
   { value: 'dark', label: 'dark', icon: Moon },
   { value: 'auto', label: 'auto', icon: Monitor },
-]
+] as const
 
 const isMenuOpen = ref(false)
+const activeIndex = ref(0)
 const dropdownRef = ref<HTMLElement | null>(null)
 
-const currentOption = computed(
-  () => THEME_MODE_OPTIONS.find((option) => option.value === store.themeModePreference)!,
+const currentOptionIndex = computed(() =>
+  Math.max(
+    0,
+    THEME_MODE_OPTIONS.findIndex((option) => option.value === store.themeModePreference),
+  ),
+)
+
+const currentOption = computed(() => THEME_MODE_OPTIONS[currentOptionIndex.value]!)
+
+const activeOptionId = computed(() =>
+  isMenuOpen.value
+    ? `theme-mode-option-${THEME_MODE_OPTIONS[activeIndex.value]?.value}`
+    : undefined,
 )
 
 onClickOutside(dropdownRef, () => {
   isMenuOpen.value = false
 })
 
+function openMenu() {
+  activeIndex.value = currentOptionIndex.value
+  isMenuOpen.value = true
+}
+
 function closeMenu() {
   isMenuOpen.value = false
+}
+
+function toggleMenu() {
+  if (isMenuOpen.value) {
+    closeMenu()
+  } else {
+    openMenu()
+  }
 }
 
 function onThemeModeChange(value: string) {
   store.setThemeMode(value as 'light' | 'dark' | 'auto')
   closeMenu()
 }
+
+function moveActiveOption(delta: number) {
+  if (!isMenuOpen.value) {
+    openMenu()
+    return
+  }
+
+  const count = THEME_MODE_OPTIONS.length
+  activeIndex.value = (activeIndex.value + delta + count) % count
+}
+
+function onTriggerKeydown(event: KeyboardEvent) {
+  if (event.key === 'ArrowDown') {
+    event.preventDefault()
+    moveActiveOption(1)
+    return
+  }
+
+  if (event.key === 'ArrowUp') {
+    event.preventDefault()
+    moveActiveOption(-1)
+    return
+  }
+
+  if (isMenuOpen.value && (event.key === 'Enter' || event.key === ' ')) {
+    event.preventDefault()
+    const selected = THEME_MODE_OPTIONS[activeIndex.value]
+    if (selected) onThemeModeChange(selected.value)
+  }
+}
 </script>
 
 <template>
   <div class="theme-mode-toggle">
-    <span id="theme-mode" class="theme-mode-toggle__label">Mode</span>
+    <span id="theme-mode" class="theme-mode-toggle__label">Theme</span>
 
     <AppSegmentedControl
       class="theme-mode-toggle__segmented"
-      :options="THEME_MODE_OPTIONS"
+      :options="[...THEME_MODE_OPTIONS]"
       :model-value="store.themeModePreference"
       aria-labelledby="theme-mode"
       @update:model-value="onThemeModeChange"
@@ -54,13 +109,19 @@ function onThemeModeChange(value: string) {
         aria-haspopup="listbox"
         :aria-expanded="isMenuOpen"
         :aria-controls="isMenuOpen ? 'theme-mode-menu' : undefined"
+        :aria-activedescendant="activeOptionId"
         aria-labelledby="theme-mode"
-        @click="isMenuOpen = !isMenuOpen"
+        @click="toggleMenu"
         @keydown.esc="closeMenu"
+        @keydown="onTriggerKeydown"
       >
         <component :is="currentOption.icon" class="theme-mode-toggle__icon" aria-hidden="true" />
-        {{ currentOption.label }}
-        <span class="theme-mode-toggle__chevron" :class="{ 'theme-mode-toggle__chevron--open': isMenuOpen }" />
+        <span class="theme-mode-toggle__trigger-label">{{ currentOption.label }}</span>
+        <ChevronDown
+          class="theme-mode-toggle__chevron"
+          :class="{ 'theme-mode-toggle__chevron--open': isMenuOpen }"
+          aria-hidden="true"
+        />
       </AppChipButton>
 
       <ul
@@ -71,12 +132,17 @@ function onThemeModeChange(value: string) {
         aria-labelledby="theme-mode"
       >
         <li
-          v-for="option in THEME_MODE_OPTIONS"
+          v-for="(option, index) in THEME_MODE_OPTIONS"
+          :id="`theme-mode-option-${option.value}`"
           :key="option.value"
           role="option"
           :aria-selected="option.value === store.themeModePreference"
           class="theme-mode-toggle__menu-item"
-          :class="{ 'theme-mode-toggle__menu-item--active': option.value === store.themeModePreference }"
+          :class="{
+            'theme-mode-toggle__menu-item--active': option.value === store.themeModePreference,
+            'theme-mode-toggle__menu-item--focused': index === activeIndex,
+          }"
+          @mouseenter="activeIndex = index"
           @click="onThemeModeChange(option.value)"
         >
           <component :is="option.icon" class="theme-mode-toggle__icon" aria-hidden="true" />
@@ -95,12 +161,10 @@ function onThemeModeChange(value: string) {
 }
 
 .theme-mode-toggle__label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: color-mix(in oklch, var(--color-text) 60%, transparent);
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .theme-mode-toggle__dropdown {
@@ -108,38 +172,40 @@ function onThemeModeChange(value: string) {
   position: relative;
 }
 
+.theme-mode-toggle__trigger-label {
+  text-transform: capitalize;
+}
+
 .theme-mode-toggle__icon {
-  width: 0.95rem;
-  height: 0.95rem;
+  width: 0.9rem;
+  height: 0.9rem;
   flex-shrink: 0;
 }
 
 .theme-mode-toggle__chevron {
-  width: 0.45rem;
-  height: 0.45rem;
-  border-right: 2px solid currentColor;
-  border-bottom: 2px solid currentColor;
-  transform: rotate(45deg) translateY(-15%);
+  width: 0.85rem;
+  height: 0.85rem;
+  color: var(--text-muted);
   transition: transform 0.15s ease;
 }
 
 .theme-mode-toggle__chevron--open {
-  transform: rotate(-135deg) translateY(-15%);
+  transform: rotate(180deg);
 }
 
 .theme-mode-toggle__menu {
   position: absolute;
   top: calc(100% + 0.4rem);
   right: 0;
-  z-index: 10;
-  min-width: 100%;
+  z-index: 20;
+  min-width: 8.5rem;
   margin: 0;
   padding: 0.3rem;
   list-style: none;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
-  background-color: var(--color-background);
-  box-shadow: 0 0.5rem 1.25rem color-mix(in oklch, var(--color-text) 18%, transparent);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-popover);
 }
 
 .theme-mode-toggle__menu-item {
@@ -147,12 +213,12 @@ function onThemeModeChange(value: string) {
   align-items: center;
   gap: 0.5rem;
   padding: 0.45rem 0.6rem;
-  border-radius: 0.35rem;
-  color: color-mix(in oklch, var(--color-text) 75%, transparent);
-  font-family: var(--font-mono);
-  font-size: 0.8rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  text-transform: capitalize;
   white-space: nowrap;
   cursor: pointer;
   transition:
@@ -160,8 +226,10 @@ function onThemeModeChange(value: string) {
     color 0.15s ease;
 }
 
-.theme-mode-toggle__menu-item:hover {
-  background-color: color-mix(in oklch, var(--color-text) 8%, transparent);
+.theme-mode-toggle__menu-item:hover,
+.theme-mode-toggle__menu-item--focused {
+  background-color: var(--surface-hover);
+  color: var(--color-text);
 }
 
 .theme-mode-toggle__menu-item--active {
@@ -169,7 +237,17 @@ function onThemeModeChange(value: string) {
   color: var(--color-on-primary);
 }
 
-@media (max-width: 30rem) {
+.theme-mode-toggle__menu-item--active:hover,
+.theme-mode-toggle__menu-item--active.theme-mode-toggle__menu-item--focused {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+@media (max-width: 34rem) {
+  .theme-mode-toggle__label {
+    display: none;
+  }
+
   .theme-mode-toggle__segmented {
     display: none;
   }

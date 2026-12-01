@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { usePaletteStore } from '../paletteStore'
 
@@ -365,5 +365,39 @@ describe('usePaletteStore', () => {
     store.saveCurrentPalette()
 
     expect(store.savedPalettes).toHaveLength(2)
+  })
+
+  it('reports whether the current palette configuration is already saved', () => {
+    const store = usePaletteStore()
+
+    expect(store.isCurrentPaletteSaved).toBe(false)
+
+    store.saveCurrentPalette()
+    expect(store.isCurrentPaletteSaved).toBe(true)
+
+    store.setBaseColor('#cc3366')
+    expect(store.isCurrentPaletteSaved).toBe(false)
+  })
+
+  it('randomizes the base color to a valid hex and records the previous one in history', () => {
+    const randomSpy = vi.spyOn(Math, 'random').mockReturnValue(0.25)
+    const store = usePaletteStore()
+    const previous = store.baseColor
+
+    store.randomizeBaseColor()
+
+    expect(store.baseColor).toMatch(/^#[0-9a-f]{6}$/)
+    expect(store.baseColor).not.toBe(previous)
+    expect(store.history[0]).toBe(previous)
+
+    randomSpy.mockRestore()
+  })
+
+  it('computes contrast checks for brand, status, and neutral pairs', () => {
+    const store = usePaletteStore()
+    const expectedCount =
+      Object.keys({ ...store.semanticPalette, ...store.statusPalette }).length + 2
+
+    expect(store.contrastChecks).toHaveLength(expectedCount)
   })
 })
