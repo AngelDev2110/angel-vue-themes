@@ -1,0 +1,97 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  --font-sans: 'IBM Plex Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  --control-height-sm: 2rem;
+  --control-height-md: 2.5rem;
+
+  --border-subtle: color-mix(in oklch, var(--color-text) 9%, transparent);
+  --border-default: color-mix(in oklch, var(--color-text) 15%, transparent);
+  --border-strong: color-mix(in oklch, var(--color-text) 28%, transparent);
+
+  --text-secondary: color-mix(in oklch, var(--color-text) 72%, transparent);
+  --text-muted: color-mix(in oklch, var(--color-text) 56%, transparent);
+
+  --surface-subtle: color-mix(in oklch, var(--color-text) 4%, transparent);
+  --surface-hover: color-mix(in oklch, var(--color-text) 7%, transparent);
+  --surface-active: color-mix(in oklch, var(--color-text) 11%, transparent);
+  --navbar-bg: color-mix(in oklch, var(--color-surface) 88%, transparent);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.05), 0 1px 1px rgb(0 0 0 / 0.03);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.08), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  --shadow-button-hover: 0 3px 10px rgb(0 0 0 / 0.12), inset 0 1px 0 rgb(255 255 255 / 0.16);
+  --shadow-popover: 0 12px 28px -6px rgb(0 0 0 / 0.14), 0 4px 10px -2px rgb(0 0 0 / 0.06);
+
+  --status-text-weight: 56%;
+  --status-bg-weight: 10%;
+  --status-border-weight: 28%;
+
+  color-scheme: light;
+}
+
+html.dark {
+  --border-subtle: color-mix(in oklch, var(--color-text) 10%, transparent);
+  --border-default: color-mix(in oklch, var(--color-text) 16%, transparent);
+  --border-strong: color-mix(in oklch, var(--color-text) 30%, transparent);
+  --navbar-bg: rgb(15 18 24 / 0.92);
+
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.32), inset 0 1px 0 rgb(255 255 255 / 0.04);
+  --shadow-button: 0 1px 2px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  --shadow-button-hover: 0 4px 12px rgb(0 0 0 / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.14);
+  --shadow-popover: 0 16px 36px -6px rgb(0 0 0 / 0.56), 0 4px 12px -2px rgb(0 0 0 / 0.38);
+
+  --status-text-weight: 90%;
+  --status-bg-weight: 14%;
+  --status-border-weight: 34%;
+
+  color-scheme: dark;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:where(button, a, input, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

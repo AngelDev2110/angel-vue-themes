@@ -26,29 +26,43 @@ withDefaults(
   position: relative;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 0.4rem;
-  padding: 0.35rem 0.65rem;
-  border-radius: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  min-height: var(--control-height-sm);
+  padding: 0.35rem 0.7rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1;
   cursor: pointer;
+  user-select: none;
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
     color 0.15s ease;
 }
 
+.app-chip-button:has(:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.app-chip-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
 .app-chip-button--surface,
 .app-chip-button--background {
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
+  border: 1px solid var(--border-default);
   color: var(--color-text);
 }
 
-.app-chip-button--surface:hover,
-.app-chip-button--background:hover {
-  border-color: color-mix(in oklch, var(--color-text) 35%, transparent);
+.app-chip-button--surface:hover:not(:disabled),
+.app-chip-button--background:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  background-color: var(--surface-hover);
 }
 
 .app-chip-button--surface {
@@ -60,16 +74,17 @@ withDefaults(
 }
 
 .app-chip-button--ghost {
-  padding: 0.2rem 0.6rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 20%, transparent);
-  border-radius: 999px;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.55rem;
+  border: 1px solid transparent;
   background: transparent;
-  color: color-mix(in oklch, var(--color-text) 70%, transparent);
-  font-size: 0.7rem;
+  color: var(--text-secondary);
+  font-size: 0.75rem;
 }
 
-.app-chip-button--ghost:hover {
-  background-color: color-mix(in oklch, var(--color-text) 10%, transparent);
+.app-chip-button--ghost:hover:not(:disabled) {
+  background-color: var(--surface-hover);
+  border-color: var(--border-subtle);
   color: var(--color-text);
 }
 </style>

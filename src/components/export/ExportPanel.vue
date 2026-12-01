@@ -62,6 +62,8 @@ const store = usePaletteStore()
 const selectedFormat = ref<ExportFormat>('css')
 const selectedScope = ref<ExportScope>('current')
 
+const activeFile = computed(() => EXPORT_FORMAT_FILES[selectedFormat.value])
+
 const exportedSnippet = computed(() =>
   selectedScope.value === 'both'
     ? BOTH_MODES_EXPORTERS[selectedFormat.value](
@@ -89,7 +91,7 @@ function onScopeChange(value: string) {
 }
 
 function onDownload() {
-  const { fileName, mimeType } = EXPORT_FORMAT_FILES[selectedFormat.value]
+  const { fileName, mimeType } = activeFile.value
   downloadTextFile(fileName, exportedSnippet.value, mimeType)
 }
 </script>
@@ -98,7 +100,7 @@ function onDownload() {
   <div class="export-panel">
     <div class="export-panel__header">
       <div class="export-panel__control">
-        <span id="export-format" class="export-panel__label">Export</span>
+        <span id="export-format" class="export-panel__label">Format</span>
         <AppSegmentedControl
           :options="EXPORT_FORMAT_OPTIONS"
           :model-value="selectedFormat"
@@ -119,29 +121,32 @@ function onDownload() {
     </div>
 
     <div class="export-panel__code-wrap">
-      <pre class="export-panel__code"><code>{{ exportedSnippet }}</code></pre>
+      <div class="export-panel__code-bar">
+        <span class="export-panel__filename">{{ activeFile.fileName }}</span>
+        <div class="export-panel__actions">
+          <button
+            v-if="isCopySupported"
+            type="button"
+            class="export-panel__action"
+            :aria-label="copied ? 'Copied' : 'Copy to clipboard'"
+            @click="copy()"
+          >
+            <component
+              :is="copied ? Check : Copy"
+              class="export-panel__action-icon"
+              aria-hidden="true"
+            />
+            {{ copied ? 'Copied' : 'Copy' }}
+          </button>
 
-      <div class="export-panel__actions">
-        <button
-          v-if="isCopySupported"
-          type="button"
-          class="export-panel__action"
-          :aria-label="copied ? 'Copied' : 'Copy to clipboard'"
-          @click="copy()"
-        >
-          <component
-            :is="copied ? Check : Copy"
-            class="export-panel__action-icon"
-            aria-hidden="true"
-          />
-          {{ copied ? 'Copied' : 'Copy' }}
-        </button>
-
-        <button type="button" class="export-panel__action" @click="onDownload">
-          <Download class="export-panel__action-icon" aria-hidden="true" />
-          Download
-        </button>
+          <button type="button" class="export-panel__action" @click="onDownload">
+            <Download class="export-panel__action-icon" aria-hidden="true" />
+            Download
+          </button>
+        </div>
       </div>
+
+      <pre class="export-panel__code"><code>{{ exportedSnippet }}</code></pre>
     </div>
   </div>
 </template>
@@ -150,82 +155,100 @@ function onDownload() {
 .export-panel {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
 .export-panel__header {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+  align-items: flex-end;
+  gap: 0.75rem 1rem;
 }
 
 .export-panel__control {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
+  gap: 0.35rem;
 }
 
 .export-panel__label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: color-mix(in oklch, var(--color-text) 60%, transparent);
+  color: var(--color-text);
 }
 
 .export-panel__code-wrap {
-  position: relative;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background-color: var(--color-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
 }
 
-.export-panel__code {
-  margin: 0;
-  padding: 1rem;
-  overflow-x: auto;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
-  background-color: var(--color-background);
-  color: var(--color-text);
+.export-panel__code-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.45rem 0.65rem 0.45rem 0.85rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--surface-subtle);
+}
+
+.export-panel__filename {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
-  line-height: 1.5;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
 }
 
 .export-panel__actions {
-  position: absolute;
-  top: 0.6rem;
-  right: 0.6rem;
-  display: flex;
-  gap: 0.4rem;
-}
-
-.export-panel__action {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.3rem 0.6rem;
-  border-radius: 0.35rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
+}
+
+.export-panel__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-default);
   background-color: var(--color-surface);
   color: var(--color-text);
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
   cursor: pointer;
   transition:
     background-color 0.15s ease,
+    border-color 0.15s ease,
     color 0.15s ease;
 }
 
 .export-panel__action:hover {
-  background-color: color-mix(in oklch, var(--color-text) 8%, var(--color-surface));
+  border-color: var(--border-strong);
+  background-color: var(--surface-hover);
 }
 
 .export-panel__action-icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.8rem;
+  height: 0.8rem;
   flex-shrink: 0;
+}
+
+.export-panel__code {
+  margin: 0;
+  padding: 0.9rem 1rem;
+  max-height: 22rem;
+  overflow: auto;
+  background-color: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.55;
 }
 </style>

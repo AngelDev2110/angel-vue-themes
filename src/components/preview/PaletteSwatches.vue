@@ -4,22 +4,28 @@ import { useClipboard } from '@vueuse/core'
 import { Copy, Check } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
 import { hexToOklch } from '../../composables/useColorMath'
+import { formatRoleLabel, getPaletteRoleNames } from '../../composables/useSemanticPalette'
 
 const store = usePaletteStore()
 
-const specimens = computed(() =>
-  store.palette.map((hex, index) => {
+const specimens = computed(() => {
+  const roleNames = getPaletteRoleNames(store.harmonyType, store.palette.length)
+
+  return store.palette.map((hex, index) => {
     const oklch = hexToOklch(hex)
+    const role = roleNames[index] ?? `color-${index + 1}`
 
     return {
+      index,
       number: String(index + 1).padStart(2, '0'),
+      roleLabel: formatRoleLabel(role),
       hex,
       l: oklch.l.toFixed(2),
       c: oklch.c.toFixed(2),
       h: Math.round(oklch.h),
     }
-  }),
-)
+  })
+})
 
 const {
   copy,
@@ -32,83 +38,126 @@ const {
 <template>
   <ol class="palette-swatches">
     <li v-for="specimen in specimens" :key="specimen.number" class="specimen">
-      <span class="specimen__swatch" :style="{ backgroundColor: specimen.hex }" />
-      <span class="specimen__number">SPECIMEN {{ specimen.number }}</span>
-      <div class="specimen__hex-row">
-        <span class="specimen__hex">{{ specimen.hex }}</span>
-        <button
-          v-if="isCopySupported"
-          type="button"
-          class="specimen__copy"
-          :aria-label="copied && copiedText === specimen.hex ? 'Copied' : `Copy ${specimen.hex}`"
-          @click="copy(specimen.hex)"
-        >
-          <component
-            :is="copied && copiedText === specimen.hex ? Check : Copy"
-            class="specimen__copy-icon"
-            aria-hidden="true"
-          />
-        </button>
+      <div class="specimen__swatch" :style="{ backgroundColor: specimen.hex }" />
+
+      <div class="specimen__body">
+        <div class="specimen__role-row">
+          <span class="specimen__role">{{ specimen.roleLabel }}</span>
+          <span class="specimen__index">{{ specimen.number }}</span>
+        </div>
+
+        <div class="specimen__hex-row">
+          <span class="specimen__hex">{{ specimen.hex }}</span>
+          <button
+            v-if="isCopySupported"
+            type="button"
+            class="specimen__copy"
+            :aria-label="copied && copiedText === specimen.hex ? 'Copied' : `Copy ${specimen.hex}`"
+            @click="copy(specimen.hex)"
+          >
+            <component
+              :is="copied && copiedText === specimen.hex ? Check : Copy"
+              class="specimen__copy-icon"
+              aria-hidden="true"
+            />
+          </button>
+        </div>
+
+        <span class="specimen__oklch">
+          L{{ specimen.l }} C{{ specimen.c }} H{{ specimen.h }}&deg;
+        </span>
       </div>
-      <span class="specimen__oklch"
-        >L{{ specimen.l }} C{{ specimen.c }} H{{ specimen.h }}&deg;</span
-      >
     </li>
   </ol>
 </template>
 
 <style scoped>
 .palette-swatches {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7.4rem, 1fr));
   list-style: none;
   margin: 0;
   padding: 0;
-  gap: 1rem;
+  gap: 0.65rem;
 }
 
 .specimen {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
-  width: 8rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  background-color: var(--color-surface);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+  transition:
+    border-color 0.15s ease,
+    background-color 0.2s ease;
+}
+
+.specimen:hover {
+  border-color: var(--border-default);
 }
 
 .specimen__swatch {
   width: 100%;
-  height: 5rem;
-  border-radius: 0.4rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
+  height: 3.75rem;
+  box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--color-text) 10%, transparent);
+  transition: background-color 0.15s ease;
 }
 
-.specimen__number {
+.specimen__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.55rem 0.65rem 0.6rem;
+}
+
+.specimen__role-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem;
+}
+
+.specimen__role {
+  font-family: var(--font-sans);
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.specimen__index {
   font-family: var(--font-mono);
   font-size: 0.65rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .specimen__hex-row {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
+  justify-content: space-between;
+  gap: 0.25rem;
 }
 
 .specimen__hex {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
 }
 
 .specimen__copy {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.15rem;
+  width: 1.45rem;
+  height: 1.45rem;
+  padding: 0;
   border: none;
-  border-radius: 0.3rem;
+  border-radius: var(--radius-xs);
   background: transparent;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  color: var(--text-muted);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
@@ -116,19 +165,20 @@ const {
 }
 
 .specimen__copy:hover {
-  background-color: color-mix(in oklch, var(--color-text) 10%, transparent);
+  background-color: var(--surface-hover);
   color: var(--color-text);
 }
 
 .specimen__copy-icon {
-  width: 0.8rem;
-  height: 0.8rem;
+  width: 0.78rem;
+  height: 0.78rem;
   flex-shrink: 0;
 }
 
 .specimen__oklch {
   font-family: var(--font-mono);
-  font-size: 0.7rem;
-  color: color-mix(in oklch, var(--color-text) 65%, transparent);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 </style>

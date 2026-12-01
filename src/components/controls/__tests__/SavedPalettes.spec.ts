@@ -84,4 +84,16 @@ describe('SavedPalettes', () => {
     wrapper.unmount()
     outside.remove()
   })
+
+  it('disables the save button and labels it as "Saved" once the current palette is saved', async () => {
+    const wrapper = mount(SavedPalettes)
+    const saveButton = wrapper.get('.saved-palettes__save')
+
+    expect(saveButton.attributes('disabled')).toBeUndefined()
+
+    await saveButton.trigger('click')
+
+    expect(saveButton.text()).toContain('Saved')
+    expect(saveButton.attributes('disabled')).toBeDefined()
+  })
 })

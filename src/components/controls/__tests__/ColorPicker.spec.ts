@@ -40,7 +40,9 @@ describe('ColorPicker', () => {
   it('defaults the status hue mode selector to "fixed"', () => {
     const wrapper = mount(ColorPicker)
 
-    const fixedOption = wrapper.findAll('[role="radio"]').find((option) => option.text() === 'fixed')
+    const fixedOption = wrapper
+      .findAll('[role="radio"]')
+      .find((option) => option.text() === 'fixed')
 
     expect(fixedOption?.attributes('aria-checked')).toBe('true')
   })
@@ -55,5 +57,32 @@ describe('ColorPicker', () => {
     await dynamicOption?.trigger('click')
 
     expect(store.statusHueMode).toBe('dynamic')
+  })
+
+  it('updates the base color when a valid hex is typed and reverts invalid input on blur', async () => {
+    const wrapper = mount(ColorPicker)
+    const store = usePaletteStore()
+    const hexInput = wrapper.get('#base-color-hex')
+
+    await hexInput.setValue('#1d8a68')
+    expect(store.baseColor).toBe('#1d8a68')
+
+    await hexInput.setValue('invalid')
+    await hexInput.trigger('blur')
+    expect((hexInput.element as HTMLInputElement).value).toBe('#1d8a68')
+  })
+
+  it('shows recent colors once the base color changes and restores them on click', async () => {
+    const wrapper = mount(ColorPicker)
+    const store = usePaletteStore()
+    const initialHex = store.baseColor
+
+    store.setBaseColor('#c75138')
+    await wrapper.vm.$nextTick()
+
+    const restoreButton = wrapper.get(`[aria-label="Restore recent color ${initialHex}"]`)
+    await restoreButton.trigger('click')
+
+    expect(store.baseColor).toBe(initialHex)
   })
 })

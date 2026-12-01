@@ -1,4 +1,4 @@
-import { oklchToHex } from './useColorMath'
+import { clampChromaToGamut, oklchToHex } from './useColorMath'
 import type { Oklch } from './useColorMath'
 
 export type ThemeMode = 'light' | 'dark'
@@ -9,35 +9,38 @@ export interface NeutralRoles {
   text: string
 }
 
-interface NeutralLightnessByRole {
-  background: number
-  surface: number
-  text: number
+interface NeutralTone {
+  lightness: number
+  chroma: number
 }
 
-const NEUTRAL_CHROMA = 0.02
-
-const LIGHT_MODE_NEUTRAL_LIGHTNESS: NeutralLightnessByRole = {
-  background: 0.98,
-  surface: 0.94,
-  text: 0.2,
+interface NeutralRoleSpec {
+  background: NeutralTone
+  surface: NeutralTone
+  text: NeutralTone
 }
 
-const DARK_MODE_NEUTRAL_LIGHTNESS: NeutralLightnessByRole = {
-  background: 0.16,
-  surface: 0.22,
-  text: 0.94,
+const LIGHT_MODE_NEUTRAL_SPEC: NeutralRoleSpec = {
+  background: { lightness: 0.962, chroma: 0.008 },
+  surface: { lightness: 0.988, chroma: 0.006 },
+  text: { lightness: 0.19, chroma: 0.012 },
 }
 
-const NEUTRAL_LIGHTNESS_BY_MODE: Record<ThemeMode, NeutralLightnessByRole> = {
-  light: LIGHT_MODE_NEUTRAL_LIGHTNESS,
-  dark: DARK_MODE_NEUTRAL_LIGHTNESS,
+const DARK_MODE_NEUTRAL_SPEC: NeutralRoleSpec = {
+  background: { lightness: 0.155, chroma: 0.01 },
+  surface: { lightness: 0.205, chroma: 0.012 },
+  text: { lightness: 0.945, chroma: 0.008 },
+}
+
+const NEUTRAL_SPEC_BY_MODE: Record<ThemeMode, NeutralRoleSpec> = {
+  light: LIGHT_MODE_NEUTRAL_SPEC,
+  dark: DARK_MODE_NEUTRAL_SPEC,
 }
 
 export function generateNeutralRoles(base: Oklch, mode: ThemeMode): NeutralRoles {
-  const { background, surface, text } = NEUTRAL_LIGHTNESS_BY_MODE[mode]
-  const toNeutralHex = (lightness: number) =>
-    oklchToHex({ l: lightness, c: NEUTRAL_CHROMA, h: base.h })
+  const { background, surface, text } = NEUTRAL_SPEC_BY_MODE[mode]
+  const toNeutralHex = ({ lightness, chroma }: NeutralTone) =>
+    oklchToHex(clampChromaToGamut({ l: lightness, c: chroma, h: base.h }))
 
   return {
     background: toNeutralHex(background),

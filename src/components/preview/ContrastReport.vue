@@ -2,21 +2,38 @@
 import { computed, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { usePaletteStore } from '../../stores/paletteStore'
-import { hexToRgb, getContrastRatio, getWcagLevel } from '../../composables/useColorMath'
 import AppChipButton from '../controls/AppChipButton.vue'
+
+const POPOVER_ID_UNSAFE_CHARACTERS = /[^a-z0-9]+/g
+const POPOVER_MIN_SPACE_PX = 200
 
 const store = usePaletteStore()
 const openCheckLabel = ref<string | null>(null)
+const alignEnd = ref(false)
 const listRef = ref<HTMLElement | null>(null)
-
-const POPOVER_ID_UNSAFE_CHARACTERS = /[^a-z0-9]+/g
 
 function toPopoverId(label: string): string {
   return `contrast-popover-${label.toLowerCase().replace(POPOVER_ID_UNSAFE_CHARACTERS, '-')}`
 }
 
-function toggleCheck(label: string) {
-  openCheckLabel.value = openCheckLabel.value === label ? null : label
+function toggleCheck(label: string, event: Event) {
+  if (openCheckLabel.value === label) {
+    openCheckLabel.value = null
+    return
+  }
+
+  const trigger = event.currentTarget as HTMLElement | null
+  const container = listRef.value
+
+  if (trigger && container) {
+    const triggerRect = trigger.getBoundingClientRect()
+    const containerRect = container.getBoundingClientRect()
+    alignEnd.value = containerRect.right - triggerRect.left < POPOVER_MIN_SPACE_PX
+  } else {
+    alignEnd.value = false
+  }
+
+  openCheckLabel.value = label
 }
 
 function closePopover() {
@@ -25,52 +42,14 @@ function closePopover() {
 
 onClickOutside(listRef, closePopover)
 
-interface ContrastCheck {
-  label: string
-  foreground: string
-  background: string
-}
+const checks = computed(() => store.contrastChecks)
 
-const ROLE_LABEL_PATTERN = /-/g
-
-function formatRoleLabel(role: string): string {
-  return role.charAt(0).toUpperCase() + role.slice(1).replace(ROLE_LABEL_PATTERN, ' ')
-}
-
-function getOnColor(onColorPalette: Record<string, string>, role: string): string {
-  const onColor = onColorPalette[`on-${role}`]
-
-  if (onColor === undefined) {
-    throw new Error(`Missing on-color for role "${role}"`)
-  }
-
-  return onColor
-}
-
-const roleChecks = computed<ContrastCheck[]>(() => {
-  const fills = { ...store.semanticPalette, ...store.statusPalette }
-
-  return Object.entries(fills).map(([role, background]) => ({
-    label: formatRoleLabel(role),
-    foreground: getOnColor(store.onColorPalette, role),
-    background,
-  }))
-})
-
-const neutralChecks = computed<ContrastCheck[]>(() => [
-  { label: 'Body text', foreground: store.neutralPalette.text, background: store.neutralPalette.background },
-  { label: 'Text on surface', foreground: store.neutralPalette.text, background: store.neutralPalette.surface },
-])
-
-const checks = computed(() =>
-  [...roleChecks.value, ...neutralChecks.value].map((check) => {
-    const ratio = getContrastRatio(hexToRgb(check.foreground), hexToRgb(check.background))
-
-    return { ...check, ratio, level: getWcagLevel(ratio) }
-  }),
+const roleCheckLabels = computed(() =>
+  store.contrastChecks
+    .filter((check) => check.isRoleCheck)
+    .map((check) => check.label)
+    .join(', '),
 )
-
-const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.label).join(', '))
 </script>
 
 <template>
@@ -81,9 +60,16 @@ const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.lab
           class="contrast-check__trigger"
           :aria-expanded="openCheckLabel === check.label"
           :aria-controls="openCheckLabel === check.label ? toPopoverId(check.label) : undefined"
-          @click="toggleCheck(check.label)"
+          @click="toggleCheck(check.label, $event)"
           @keydown.esc="closePopover"
         >
+          <span
+            class="contrast-check__sample"
+            :style="{ backgroundColor: check.background, color: check.foreground }"
+            aria-hidden="true"
+          >
+            Aa
+          </span>
           <span class="contrast-check__label">{{ check.label }}</span>
           <span class="contrast-check__ratio">{{ check.ratio.toFixed(1) }}:1</span>
           <span
@@ -98,6 +84,7 @@ const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.lab
           v-if="openCheckLabel === check.label"
           :id="toPopoverId(check.label)"
           class="contrast-check__popover"
+          :class="{ 'contrast-check__popover--align-end': alignEnd }"
         >
           <div class="contrast-check__color-row">
             <span class="contrast-check__swatch" :style="{ backgroundColor: check.foreground }" />
@@ -118,32 +105,30 @@ const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.lab
 
       <div class="contrast-methodology__body">
         <p>
-          <strong>Standard:</strong> WCAG 2.x &mdash; Success Criterion 1.4.3 (Contrast Minimum,
-          Level AA) and 1.4.6 (Contrast Enhanced, Level AAA). The formula and the 4.5:1 / 7:1
-          thresholds for normal text are unchanged across WCAG 2.0, 2.1, and 2.2.
+          <strong>Standard:</strong> WCAG 2.x Success Criterion 1.4.3 (Contrast Minimum, Level AA)
+          and 1.4.6 (Contrast Enhanced, Level AAA). The formula and the 4.5:1 / 7:1 thresholds for
+          normal text are consistent across WCAG 2.0, 2.1, and 2.2.
         </p>
 
         <p>
-          <strong>What's compared:</strong> {{ roleCheckLabels }} &mdash; each role's fill color
-          against the <code>on-&lt;role&gt;</code> text color this app picks automatically for it
-          (whichever of black or white contrasts more). Plus two neutral checks: body text against
-          the page background, and against card surfaces.
+          <strong>What's compared:</strong> {{ roleCheckLabels }}. Each role's fill color is tested
+          against its derived <code>on-&lt;role&gt;</code> text color (whichever of black or white
+          yields higher contrast), plus body text on page background and on card surfaces.
         </p>
 
         <p>
-          <strong>Why the normal-text thresholds</strong> (4.5:1 / 7:1) instead of the large-text
-          ones (3:1 / 4.5:1): WCAG defines "large text" as 18pt regular or 14pt bold, i.e. &asymp;
-          24px / &asymp;18.7px in CSS pixels (1pt &asymp; 1.33px). Every label these colors are
-          used for &mdash; button, badge, and alert text &mdash; renders well under that cutoff, so
-          the stricter normal-text thresholds are the correct ones here.
+          <strong>Why normal-text thresholds</strong> (4.5:1 / 7:1) instead of large-text ones (3:1
+          / 4.5:1): WCAG defines large text as 18pt regular or 14pt bold (approx. 24px / 18.7px in
+          CSS pixels). Button, badge, and alert labels render below that cutoff, so normal-text
+          thresholds apply.
         </p>
 
         <p>
           <strong>Formula:</strong> relative luminance
-          <code>L = 0.2126R + 0.7152G + 0.0722B</code> on gamma-decoded sRGB channels, then
-          contrast ratio <code>(L&#8321; + 0.05) / (L&#8322; + 0.05)</code> (lighter over darker) &mdash;
-          same formula this app already uses for HEX&harr;OKLCH color conversion, so there's a
-          single, shared gamma-decode path (threshold 0.04045) for both.
+          <code>L = 0.2126R + 0.7152G + 0.0722B</code> on gamma-decoded sRGB channels, then contrast
+          ratio <code>(L&#8321; + 0.05) / (L&#8322; + 0.05)</code> (lighter over darker). This
+          shares the exact same sRGB decode path (threshold 0.04045) used for HEX&harr;OKLCH
+          conversion.
         </p>
       </div>
     </details>
@@ -154,13 +139,13 @@ const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.lab
 .contrast-report {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.75rem;
 }
 
 .contrast-report__list {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.45rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -170,96 +155,135 @@ const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.lab
   position: relative;
 }
 
+.contrast-check__trigger {
+  padding: 0.3rem 0.55rem 0.3rem 0.35rem;
+}
+
 .contrast-check__trigger[aria-expanded='true'] {
-  border-color: color-mix(in oklch, var(--color-text) 35%, transparent);
+  border-color: var(--border-strong);
+  background-color: var(--surface-hover);
+}
+
+.contrast-check__sample {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
+  font-family: var(--font-sans);
+  font-size: 0.65rem;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
 }
 
 .contrast-check__label {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
+  font-weight: 500;
   color: var(--color-text);
 }
 
 .contrast-check__ratio {
   font-family: var(--font-mono);
-  font-size: 0.75rem;
-  color: color-mix(in oklch, var(--color-text) 60%, transparent);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .contrast-check__level {
-  padding: 0.1rem 0.4rem;
-  border-radius: 999px;
+  padding: 0.14rem 0.42rem;
+  border-radius: var(--radius-pill);
   font-family: var(--font-mono);
   font-size: 0.65rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
 .contrast-check__level--pass {
-  background-color: color-mix(in oklch, var(--color-success) 20%, transparent);
-  color: var(--color-success);
+  background-color: color-mix(
+    in oklch,
+    var(--color-success) var(--status-bg-weight),
+    var(--color-surface)
+  );
+  border: 1px solid
+    color-mix(in oklch, var(--color-success) var(--status-border-weight), transparent);
+  color: color-mix(in oklch, var(--color-success) var(--status-text-weight), var(--color-text));
 }
 
 .contrast-check__level--fail {
-  background-color: color-mix(in oklch, var(--color-error) 20%, transparent);
-  color: var(--color-error);
+  background-color: color-mix(
+    in oklch,
+    var(--color-error) var(--status-bg-weight),
+    var(--color-surface)
+  );
+  border: 1px solid color-mix(in oklch, var(--color-error) var(--status-border-weight), transparent);
+  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .contrast-check__popover {
   position: absolute;
   top: calc(100% + 0.4rem);
   left: 0;
-  z-index: 10;
+  z-index: 20;
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  min-width: 11rem;
-  padding: 0.6rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
-  background-color: var(--color-background);
-  box-shadow: 0 0.5rem 1.25rem color-mix(in oklch, var(--color-text) 18%, transparent);
+  min-width: 11.5rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.65rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background-color: var(--color-surface);
+  box-shadow: var(--shadow-popover);
+}
+
+.contrast-check__popover--align-end {
+  left: auto;
+  right: 0;
 }
 
 .contrast-check__color-row {
   display: grid;
   grid-template-columns: auto 1fr;
   align-items: center;
-  gap: 0.1rem 0.5rem;
+  gap: 0.1rem 0.55rem;
 }
 
 .contrast-check__swatch {
   grid-row: span 2;
-  width: 1.5rem;
-  height: 1.5rem;
-  border-radius: 0.3rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 20%, transparent);
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border-default);
 }
 
 .contrast-check__color-role {
-  font-size: 0.65rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  font-family: var(--font-sans);
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-muted);
 }
 
 .contrast-check__color-hex {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
   color: var(--color-text);
 }
 
 .contrast-methodology {
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
-  border-radius: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   background-color: var(--color-surface);
 }
 
 .contrast-methodology__summary {
-  padding: 0.5rem 0.75rem;
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  padding: 0.6rem 0.85rem;
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-text);
   cursor: pointer;
@@ -267,28 +291,34 @@ const roleCheckLabels = computed(() => roleChecks.value.map((check) => check.lab
 }
 
 .contrast-methodology__summary:hover {
-  color: color-mix(in oklch, var(--color-text) 80%, var(--color-primary));
+  color: var(--color-primary);
 }
 
 .contrast-methodology__body {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  padding: 0 0.9rem 0.85rem;
+  padding: 0 0.85rem 0.85rem;
   font-size: 0.8rem;
-  line-height: 1.5;
-  color: color-mix(in oklch, var(--color-text) 85%, transparent);
+  line-height: 1.55;
+  color: var(--text-secondary);
 }
 
 .contrast-methodology__body p {
   margin: 0;
 }
 
+.contrast-methodology__body strong {
+  color: var(--color-text);
+}
+
 .contrast-methodology__body code {
-  padding: 0.05rem 0.3rem;
-  border-radius: 0.3rem;
-  background-color: color-mix(in oklch, var(--color-text) 10%, transparent);
+  padding: 0.08rem 0.32rem;
+  border-radius: var(--radius-xs);
+  background-color: var(--surface-subtle);
+  border: 1px solid var(--border-subtle);
   font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-size: 0.74rem;
+  color: var(--color-text);
 }
 </style>

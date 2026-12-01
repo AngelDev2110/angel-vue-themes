@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
-import { BookmarkPlus, Trash2 } from '@lucide/vue'
+import { BookmarkPlus, Check, Trash2 } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
 import { hexToOklch, oklchToHex } from '../../composables/useColorMath'
 import { generateHarmony } from '../../composables/useHarmonyGenerator'
@@ -59,15 +59,22 @@ function onDeleteClick(id: string) {
   <div class="saved-palettes">
     <div class="saved-palettes__header">
       <span class="saved-palettes__label">Saved palettes</span>
-      <AppChipButton class="saved-palettes__save" @click="onSave">
-        <BookmarkPlus class="saved-palettes__save-icon" aria-hidden="true" />
-        Save current
+      <AppChipButton
+        class="saved-palettes__save"
+        :disabled="store.isCurrentPaletteSaved"
+        @click="onSave"
+      >
+        <component
+          :is="store.isCurrentPaletteSaved ? Check : BookmarkPlus"
+          class="saved-palettes__save-icon"
+          aria-hidden="true"
+        />
+        {{ store.isCurrentPaletteSaved ? 'Saved' : 'Save current' }}
       </AppChipButton>
     </div>
 
     <p v-if="savedPalettePreviews.length === 0" class="saved-palettes__empty">
-      No saved palettes yet &mdash; pick a color and harmony, then save it to build a library you
-      can come back to.
+      No saved palettes yet. Pick a color and harmony, then save it to build a reusable library.
     </p>
 
     <ul v-else ref="listRef" class="saved-palettes__list">
@@ -88,7 +95,10 @@ function onDeleteClick(id: string) {
           </span>
           <span class="saved-palette__meta">
             <span class="saved-palette__harmony">{{ saved.harmonyType }}</span>
-            <span class="saved-palette__date">{{ saved.savedAtLabel }}</span>
+            <span class="saved-palette__date">
+              <span class="saved-palette__hex">{{ saved.baseColor }}</span>
+              &middot; {{ saved.savedAtLabel }}
+            </span>
           </span>
         </button>
 
@@ -103,8 +113,12 @@ function onDeleteClick(id: string) {
           "
           @click="onDeleteClick(saved.id)"
         >
-          <Trash2 v-if="pendingDeleteId !== saved.id" class="saved-palette__delete-icon" aria-hidden="true" />
-          <span v-else class="saved-palette__delete-confirm">Sure?</span>
+          <Trash2
+            v-if="pendingDeleteId !== saved.id"
+            class="saved-palette__delete-icon"
+            aria-hidden="true"
+          />
+          <span v-else class="saved-palette__delete-confirm">Delete?</span>
         </button>
       </li>
     </ul>
@@ -126,30 +140,33 @@ function onDeleteClick(id: string) {
 }
 
 .saved-palettes__label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
+  font-family: var(--font-sans);
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: color-mix(in oklch, var(--color-text) 60%, transparent);
+  color: var(--color-text);
 }
 
 .saved-palettes__save-icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.875rem;
+  height: 0.875rem;
   flex-shrink: 0;
 }
 
 .saved-palettes__empty {
   margin: 0;
-  font-size: 0.8rem;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px dashed var(--border-default);
+  background-color: var(--surface-subtle);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
 .saved-palettes__list {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.45rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -158,44 +175,44 @@ function onDeleteClick(id: string) {
 .saved-palette {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.45rem;
 }
 
 .saved-palette__load {
   flex: 1;
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.4rem 0.6rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 15%, transparent);
-  border-radius: 0.5rem;
-  background-color: var(--color-background);
+  gap: 0.7rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
   cursor: pointer;
   text-align: left;
+  box-shadow: var(--shadow-card);
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease;
 }
 
 .saved-palette__load:hover {
-  background-color: color-mix(in oklch, var(--color-text) 6%, var(--color-background));
+  border-color: var(--border-strong);
+  background-color: var(--surface-hover);
 }
 
 .saved-palette__swatches {
   display: flex;
+  width: 3.75rem;
+  height: 1.6rem;
   flex-shrink: 0;
+  border-radius: var(--radius-xs);
+  overflow: hidden;
+  border: 1px solid var(--border-default);
 }
 
 .saved-palette__swatch {
-  width: 1.15rem;
-  height: 1.15rem;
-  margin-left: -0.35rem;
-  border-radius: 999px;
-  border: 1px solid var(--color-background);
-}
-
-.saved-palette__swatch:first-child {
-  margin-left: 0;
+  flex: 1;
+  height: 100%;
 }
 
 .saved-palette__meta {
@@ -206,60 +223,75 @@ function onDeleteClick(id: string) {
 }
 
 .saved-palette__harmony {
-  font-family: var(--font-mono);
-  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  font-size: 0.8125rem;
+  font-weight: 500;
   color: var(--color-text);
   text-transform: capitalize;
 }
 
 .saved-palette__date {
-  font-size: 0.7rem;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.saved-palette__hex {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .saved-palette__delete {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0.4rem;
-  border: none;
-  border-radius: 0.4rem;
+  min-width: 2rem;
+  height: 2rem;
+  padding: 0 0.45rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: color-mix(in oklch, var(--color-text) 55%, transparent);
+  color: var(--text-muted);
   cursor: pointer;
   transition:
     background-color 0.15s ease,
+    border-color 0.15s ease,
     color 0.15s ease;
 }
 
 .saved-palette__delete:hover {
-  background-color: color-mix(in oklch, var(--color-text) 10%, transparent);
+  background-color: var(--surface-hover);
   color: var(--color-text);
 }
 
 .saved-palette__delete-icon {
-  width: 0.85rem;
-  height: 0.85rem;
+  width: 0.9rem;
+  height: 0.9rem;
   flex-shrink: 0;
 }
 
 .saved-palette__delete--confirm {
-  padding: 0.3rem 0.5rem;
-  background-color: color-mix(in oklch, var(--color-error) 15%, transparent);
-  color: var(--color-error);
+  padding: 0 0.6rem;
+  border-color: color-mix(in oklch, var(--color-error) var(--status-border-weight), transparent);
+  background-color: color-mix(
+    in oklch,
+    var(--color-error) var(--status-bg-weight),
+    var(--color-surface)
+  );
+  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .saved-palette__delete--confirm:hover {
-  background-color: color-mix(in oklch, var(--color-error) 25%, transparent);
-  color: var(--color-error);
+  background-color: color-mix(in oklch, var(--color-error) 18%, var(--color-surface));
+  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .saved-palette__delete-confirm {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
   white-space: nowrap;
 }
 </style>

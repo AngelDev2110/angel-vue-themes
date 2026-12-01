@@ -9,12 +9,10 @@
 .app-card {
   background-color: var(--color-surface);
   color: var(--color-text);
-  border: 1px solid color-mix(in oklch, var(--color-text) 12%, transparent);
-  border-radius: 0.75rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   padding: 1.25rem;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.06),
-    0 1px 1px rgb(0 0 0 / 0.04);
+  box-shadow: var(--shadow-card);
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
@@ -22,14 +20,17 @@
 }
 
 .app-card__title {
-  margin: 0 0 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 1rem;
+  margin: 0 0 0.4rem;
+  font-family: var(--font-sans);
+  font-size: 0.95rem;
   font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
 }
 
 .app-card__body {
-  font-size: 0.925rem;
-  line-height: 1.5;
+  font-size: 0.875rem;
+  line-height: 1.55;
+  color: var(--text-secondary);
 }
 </style>

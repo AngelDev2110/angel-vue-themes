@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { mapPaletteToRoles } from '../useSemanticPalette'
+import { formatRoleLabel, getPaletteRoleNames, mapPaletteToRoles } from '../useSemanticPalette'
 
 describe('mapPaletteToRoles', () => {
   it('maps a hue-based palette to primary/secondary/tertiary by position', () => {
@@ -26,5 +26,23 @@ describe('mapPaletteToRoles', () => {
       'primary-4': '#444444',
       'primary-5': '#555555',
     })
+  })
+})
+
+describe('getPaletteRoleNames / formatRoleLabel', () => {
+  it('returns semantic role names for hue harmonies and tonal names for monochromatic', () => {
+    expect(getPaletteRoleNames('triadic', 3)).toEqual(['primary', 'secondary', 'tertiary'])
+    expect(getPaletteRoleNames('monochromatic', 5)).toEqual([
+      'primary-1',
+      'primary-2',
+      'primary-3',
+      'primary-4',
+      'primary-5',
+    ])
+  })
+
+  it('formats kebab-case role identifiers into readable labels', () => {
+    expect(formatRoleLabel('primary')).toBe('Primary')
+    expect(formatRoleLabel('primary-3')).toBe('Primary 3')
   })
 })

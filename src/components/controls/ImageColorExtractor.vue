@@ -44,7 +44,7 @@ async function onFileChange(event: Event) {
         @change="onFileChange"
       />
       <ImagePlus class="image-color-extractor__icon" aria-hidden="true" />
-      {{ isExtracting ? 'Extracting…' : 'From image' }}
+      {{ isExtracting ? 'Extracting...' : 'From image' }}
     </AppChipButton>
 
     <p v-if="errorMessage" class="image-color-extractor__error" role="alert">{{ errorMessage }}</p>
@@ -64,8 +64,8 @@ async function onFileChange(event: Event) {
 }
 
 .image-color-extractor__icon {
-  width: 0.9rem;
-  height: 0.9rem;
+  width: 0.875rem;
+  height: 0.875rem;
   flex-shrink: 0;
 }
 
@@ -85,6 +85,10 @@ async function onFileChange(event: Event) {
 .image-color-extractor__error {
   margin: 0;
   font-size: 0.75rem;
-  color: var(--color-error, #b3261e);
+  color: color-mix(
+    in oklch,
+    var(--color-error, #b3261e) var(--status-text-weight),
+    var(--color-text)
+  );
 }
 </style>

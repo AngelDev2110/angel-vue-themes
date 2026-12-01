@@ -24,6 +24,28 @@ interface LinearRgb {
   b: number
 }
 
+const HEX_SHORT_PATTERN = /^[0-9a-f]{3}$/
+const HEX_FULL_PATTERN = /^[0-9a-f]{6}$/
+
+export function normalizeHexColor(input: string): string | null {
+  const cleaned = input.trim().replace(/^#/, '').toLowerCase()
+
+  if (HEX_FULL_PATTERN.test(cleaned)) {
+    return `#${cleaned}`
+  }
+
+  if (HEX_SHORT_PATTERN.test(cleaned)) {
+    const expanded = cleaned
+      .split('')
+      .map((channel) => channel + channel)
+      .join('')
+
+    return `#${expanded}`
+  }
+
+  return null
+}
+
 export function hexToRgb(hex: string): RGB {
   const normalized = hex.replace('#', '')
   const value =
@@ -42,7 +64,8 @@ export function hexToRgb(hex: string): RGB {
 }
 
 export function rgbToHex({ r, g, b }: RGB): string {
-  const toHex = (channel: number) => clamp(Math.round(channel), 0, 255).toString(16).padStart(2, '0')
+  const toHex = (channel: number) =>
+    clamp(Math.round(channel), 0, 255).toString(16).padStart(2, '0')
 
   return `#${toHex(r)}${toHex(g)}${toHex(b)}`
 }
@@ -200,7 +223,8 @@ const IN_GAMUT_CHROMA = 0
 
 function isRgbInGamut({ r, g, b }: RGB): boolean {
   return [r, g, b].every(
-    (channel) => channel >= DISPLAYABLE_CHANNEL_RANGE.min && channel <= DISPLAYABLE_CHANNEL_RANGE.max,
+    (channel) =>
+      channel >= DISPLAYABLE_CHANNEL_RANGE.min && channel <= DISPLAYABLE_CHANNEL_RANGE.max,
   )
 }
 

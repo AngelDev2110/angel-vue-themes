@@ -15,6 +15,14 @@ describe('generateNeutralRoles', () => {
     expect(textLightness).toBeLessThan(0.3)
   })
 
+  it('elevates surfaces above the canvas in both light and dark modes', () => {
+    const lightRoles = generateNeutralRoles(base, 'light')
+    const darkRoles = generateNeutralRoles(base, 'dark')
+
+    expect(hexToOklch(lightRoles.surface).l).toBeGreaterThan(hexToOklch(lightRoles.background).l)
+    expect(hexToOklch(darkRoles.surface).l).toBeGreaterThan(hexToOklch(darkRoles.background).l)
+  })
+
   it('inverts lightness in dark mode', () => {
     const roles = generateNeutralRoles(base, 'dark')
     const backgroundLightness = hexToOklch(roles.background).l
