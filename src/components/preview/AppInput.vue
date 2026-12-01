@@ -35,21 +35,21 @@ const model = defineModel<string>({ default: '' })
 }
 
 .app-input__label {
-  font-family: var(--font-mono);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: color-mix(in oklch, var(--color-text) 60%, transparent);
+  font-family: var(--font-sans);
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .app-input__field {
-  padding: 0.55rem 0.85rem;
-  border-radius: 0.5rem;
-  border: 1px solid color-mix(in oklch, var(--color-text) 20%, transparent);
-  background-color: var(--color-background);
+  height: var(--control-height-md);
+  padding: 0 0.85rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-default);
+  background-color: var(--color-surface);
   color: var(--color-text);
-  font-size: 0.9375rem;
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease,
@@ -58,12 +58,16 @@ const model = defineModel<string>({ default: '' })
 }
 
 .app-input__field::placeholder {
-  color: color-mix(in oklch, var(--color-text) 45%, transparent);
+  color: var(--text-muted);
+}
+
+.app-input__field:hover {
+  border-color: var(--border-strong);
 }
 
 .app-input__field:focus-visible {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-primary) 25%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-primary) 22%, transparent);
 }
 </style>

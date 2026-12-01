@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { CircleCheck, TriangleAlert, CircleX, Info, type LucideIcon } from '@lucide/vue'
 
 export type AppAlertVariant = 'success' | 'warning' | 'error' | 'info'
@@ -14,7 +15,7 @@ const ICON_BY_VARIANT: Record<AppAlertVariant, LucideIcon> = {
   info: Info,
 }
 
-const icon = ICON_BY_VARIANT[props.variant]
+const icon = computed(() => ICON_BY_VARIANT[props.variant])
 </script>
 
 <template>
@@ -30,54 +31,65 @@ const icon = ICON_BY_VARIANT[props.variant]
 
 <style scoped>
 .app-alert {
+  --alert-tone: var(--color-info);
   display: flex;
   align-items: flex-start;
-  gap: 0.65rem;
-  padding: 0.85rem 1rem;
-  border-radius: 0.625rem;
-  font-size: 0.875rem;
+  gap: 0.7rem;
+  padding: 0.8rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in oklch, var(--alert-tone) var(--status-border-weight), transparent);
+  background-color: color-mix(
+    in oklch,
+    var(--alert-tone) var(--status-bg-weight),
+    var(--color-surface)
+  );
+  color: var(--color-text);
+  font-size: 0.84rem;
   line-height: 1.45;
   transition:
     background-color 0.2s ease,
+    border-color 0.2s ease,
     color 0.2s ease;
 }
 
 .app-alert__icon {
-  width: 1.1rem;
-  height: 1.1rem;
+  width: 1.05rem;
+  height: 1.05rem;
   flex-shrink: 0;
-  margin-top: 0.1rem;
+  margin-top: 0.12rem;
+  color: color-mix(in oklch, var(--alert-tone) var(--status-text-weight), var(--color-text));
+}
+
+.app-alert__body {
+  min-width: 0;
 }
 
 .app-alert__title {
   margin: 0 0 0.15rem;
-  font-family: var(--font-mono);
+  font-family: var(--font-sans);
   font-weight: 600;
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
+  font-size: 0.84rem;
+  letter-spacing: -0.01em;
+  color: var(--color-text);
 }
 
 .app-alert__message {
-  opacity: 0.92;
+  color: var(--text-secondary);
 }
 
 .app-alert--success {
-  background-color: var(--color-success);
-  color: var(--color-on-success);
+  --alert-tone: var(--color-success);
 }
 
 .app-alert--warning {
-  background-color: var(--color-warning);
-  color: var(--color-on-warning);
+  --alert-tone: var(--color-warning);
 }
 
 .app-alert--error {
-  background-color: var(--color-error);
-  color: var(--color-on-error);
+  --alert-tone: var(--color-error);
 }
 
 .app-alert--info {
-  background-color: var(--color-info);
-  color: var(--color-on-info);
+  --alert-tone: var(--color-info);
 }
 </style>

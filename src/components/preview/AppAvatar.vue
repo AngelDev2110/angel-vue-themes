@@ -22,14 +22,17 @@ const initials = computed(() =>
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: var(--radius-pill);
   background-color: var(--color-primary);
   color: var(--color-on-primary);
-  font-family: var(--font-mono);
-  font-size: 0.85rem;
+  border: 1px solid color-mix(in oklch, var(--color-on-primary) 16%, transparent);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
   font-weight: 600;
+  letter-spacing: 0.02em;
   transition:
     background-color 0.2s ease,
     color 0.2s ease;

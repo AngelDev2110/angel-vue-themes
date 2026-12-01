@@ -1,5 +1,5 @@
 <script setup lang="ts">
-export type AppButtonVariant = 'primary' | 'secondary' | 'tertiary'
+export type AppButtonVariant = 'primary' | 'secondary' | 'tertiary' | 'ghost'
 
 withDefaults(defineProps<{ variant?: AppButtonVariant }>(), {
   variant: 'primary',
@@ -17,52 +17,40 @@ withDefaults(defineProps<{ variant?: AppButtonVariant }>(), {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  padding: 0.65rem 1.5rem;
-  border: none;
-  border-radius: 0.625rem;
-  font-family: var(--font-mono);
-  font-size: 0.8125rem;
-  font-weight: 600;
-  letter-spacing: 0.03em;
+  gap: 0.45rem;
+  min-height: var(--control-height-md);
+  padding: 0.5rem 1.15rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: var(--font-sans);
+  font-size: 0.875rem;
+  font-weight: 500;
   line-height: 1;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
   cursor: pointer;
   user-select: none;
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.08),
-    0 1px 1px rgb(0 0 0 / 0.06);
+  box-shadow: var(--shadow-button);
   transition:
-    background-color 0.2s ease,
-    color 0.2s ease,
-    filter 0.15s ease,
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    color 0.18s ease,
     box-shadow 0.15s ease,
     transform 0.1s ease;
 }
 
 .app-button:hover {
-  filter: brightness(1.08);
-  box-shadow:
-    0 4px 8px rgb(0 0 0 / 0.12),
-    0 2px 4px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-button-hover);
   transform: translateY(-1px);
 }
 
 .app-button:active {
-  filter: brightness(0.96);
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+  box-shadow: var(--shadow-button);
   transform: translateY(0);
-}
-
-.app-button:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
 }
 
 .app-button:disabled {
   cursor: not-allowed;
   opacity: 0.5;
-  filter: none;
   box-shadow: none;
   transform: none;
 }
@@ -72,13 +60,47 @@ withDefaults(defineProps<{ variant?: AppButtonVariant }>(), {
   color: var(--color-on-primary);
 }
 
+.app-button--primary:hover {
+  background-color: color-mix(in oklch, var(--color-primary) 88%, var(--color-on-primary));
+}
+
 .app-button--secondary {
   background-color: var(--color-secondary, var(--color-surface));
   color: var(--color-on-secondary, var(--color-text));
 }
 
+.app-button--secondary:hover {
+  background-color: color-mix(
+    in oklch,
+    var(--color-secondary, var(--color-surface)) 88%,
+    var(--color-on-secondary, var(--color-text))
+  );
+}
+
 .app-button--tertiary {
   background-color: var(--color-tertiary, var(--color-surface));
   color: var(--color-on-tertiary, var(--color-text));
+}
+
+.app-button--tertiary:hover {
+  background-color: color-mix(
+    in oklch,
+    var(--color-tertiary, var(--color-surface)) 88%,
+    var(--color-on-tertiary, var(--color-text))
+  );
+}
+
+.app-button--ghost {
+  background-color: transparent;
+  border-color: var(--border-default);
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+.app-button--ghost:hover {
+  background-color: var(--surface-hover);
+  border-color: var(--border-strong);
+  box-shadow: none;
+  transform: none;
 }
 </style>
