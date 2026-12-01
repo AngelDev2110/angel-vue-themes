@@ -2,10 +2,38 @@
   <header class="app-navbar">
     <div class="app-navbar__inner">
       <div class="app-navbar__brand">
-        <span class="app-navbar__brand-mark" aria-hidden="true">
-          <span class="app-navbar__brand-swatch app-navbar__brand-swatch--primary" />
-          <span class="app-navbar__brand-swatch app-navbar__brand-swatch--accent" />
-        </span>
+        <svg
+          viewBox="0 0 32 32"
+          fill="none"
+          class="app-navbar__brand-mark"
+          aria-hidden="true"
+        >
+          <rect
+            x="0.75"
+            y="0.75"
+            width="30.5"
+            height="30.5"
+            rx="7.5"
+            class="app-navbar__mark-frame"
+          />
+          <path
+            d="M 8.57 20.12 A 8.5 8.5 0 0 1 20.12 8.57"
+            class="app-navbar__mark-arc app-navbar__mark-arc--primary"
+          />
+          <path
+            d="M 23.43 11.88 A 8.5 8.5 0 0 1 11.88 23.43"
+            class="app-navbar__mark-arc app-navbar__mark-arc--accent"
+          />
+          <rect
+            x="13.75"
+            y="13.75"
+            width="4.5"
+            height="4.5"
+            rx="1"
+            transform="rotate(45 16 16)"
+            class="app-navbar__mark-core"
+          />
+        </svg>
         <slot name="brand" />
       </div>
       <nav class="app-navbar__actions">
@@ -51,31 +79,38 @@
 }
 
 .app-navbar__brand-mark {
-  display: inline-flex;
-  align-items: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  padding: 2px;
-  border-radius: var(--radius-xs);
-  border: 1px solid var(--border-default);
-  background-color: var(--color-background);
-  overflow: hidden;
-  gap: 1px;
+  width: 1.55rem;
+  height: 1.55rem;
+  flex-shrink: 0;
+  display: block;
 }
 
-.app-navbar__brand-swatch {
-  flex: 1;
-  height: 100%;
-  border-radius: 2px;
-  transition: background-color 0.2s ease;
+.app-navbar__mark-frame {
+  fill: var(--color-background);
+  stroke: var(--border-default);
+  stroke-width: 1.25;
+  transition:
+    fill 0.2s ease,
+    stroke 0.2s ease;
 }
 
-.app-navbar__brand-swatch--primary {
-  background-color: var(--color-primary);
+.app-navbar__mark-arc {
+  stroke-width: 3.6;
+  stroke-linecap: round;
+  transition: stroke 0.2s ease;
 }
 
-.app-navbar__brand-swatch--accent {
-  background-color: var(--color-secondary, var(--color-primary-3, var(--color-primary)));
+.app-navbar__mark-arc--primary {
+  stroke: var(--color-primary);
+}
+
+.app-navbar__mark-arc--accent {
+  stroke: var(--color-secondary, var(--color-primary-3, var(--color-primary)));
+}
+
+.app-navbar__mark-core {
+  fill: var(--color-text);
+  transition: fill 0.2s ease;
 }
 
 .app-navbar__actions {
