@@ -151,6 +151,7 @@ function onViewChange(value: string) {
               v-model="workspaceEmail"
               label="Reviewer email"
               type="email"
+              autocomplete="email"
               placeholder="alex@studio.dev"
               class="invite-form__input"
             />
@@ -228,12 +229,12 @@ function onViewChange(value: string) {
       </div>
 
       <div class="status-grid">
-        <AppAlert variant="success">
+        <AppAlert variant="success" :live="false">
           <template #title>Build deployed</template>
           Token bundle compiled with zero missing role variables.
         </AppAlert>
 
-        <AppAlert variant="warning">
+        <AppAlert variant="warning" :live="false">
           <template #title>
             {{
               contrastSummary.failing > 0
@@ -248,12 +249,12 @@ function onViewChange(value: string) {
           }}
         </AppAlert>
 
-        <AppAlert variant="error">
+        <AppAlert variant="error" :live="false">
           <template #title>Sync interrupted</template>
           Remote token registry timed out. Local changes remain intact.
         </AppAlert>
 
-        <AppAlert variant="info">
+        <AppAlert variant="info" :live="false">
           <template #title>Perceptual OKLCH active</template>
           Status hues are currently {{ store.statusHueMode }} relative to the base color.
         </AppAlert>
@@ -270,7 +271,10 @@ function onViewChange(value: string) {
             <AppInput
               id="signup-email"
               v-model="editorialEmail"
+              label="Work email"
+              label-hidden
               type="email"
+              autocomplete="email"
               placeholder="name@company.com"
               class="editorial-hero__input"
             />

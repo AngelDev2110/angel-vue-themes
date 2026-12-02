@@ -31,4 +31,13 @@ describe('AppInput', () => {
 
     expect(wrapper.get('input').attributes('type')).toBe('text')
   })
+
+  it('supports visually hidden labels and autocomplete hints', () => {
+    const wrapper = mount(AppInput, {
+      props: { id: 'work-email', label: 'Work email', labelHidden: true, autocomplete: 'email' },
+    })
+
+    expect(wrapper.get('label').classes()).toContain('visually-hidden')
+    expect(wrapper.get('input').attributes('autocomplete')).toBe('email')
+  })
 })

@@ -40,4 +40,10 @@ describe('AppAlert', () => {
 
     expect(wrapper.attributes('role')).toBe('alert')
   })
+
+  it('omits role="alert" when live is false', () => {
+    const wrapper = mount(AppAlert, { props: { live: false } })
+
+    expect(wrapper.attributes('role')).toBeUndefined()
+  })
 })

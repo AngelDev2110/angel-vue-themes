@@ -110,13 +110,15 @@ function onTriggerKeydown(event: KeyboardEvent) {
         :aria-expanded="isMenuOpen"
         :aria-controls="isMenuOpen ? 'theme-mode-menu' : undefined"
         :aria-activedescendant="activeOptionId"
-        aria-labelledby="theme-mode"
+        aria-labelledby="theme-mode theme-mode-value"
         @click="toggleMenu"
         @keydown.esc="closeMenu"
         @keydown="onTriggerKeydown"
       >
         <component :is="currentOption.icon" class="theme-mode-toggle__icon" aria-hidden="true" />
-        <span class="theme-mode-toggle__trigger-label">{{ currentOption.label }}</span>
+        <span id="theme-mode-value" class="theme-mode-toggle__trigger-label">{{
+          currentOption.label
+        }}</span>
         <ChevronDown
           class="theme-mode-toggle__chevron"
           :class="{ 'theme-mode-toggle__chevron--open': isMenuOpen }"
@@ -245,7 +247,15 @@ function onTriggerKeydown(event: KeyboardEvent) {
 
 @media (max-width: 34rem) {
   .theme-mode-toggle__label {
-    display: none;
+    position: absolute;
+    clip-path: inset(50%);
+    overflow: hidden;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    border: 0;
+    white-space: nowrap;
   }
 
   .theme-mode-toggle__segmented {

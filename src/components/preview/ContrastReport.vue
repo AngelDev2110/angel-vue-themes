@@ -291,7 +291,7 @@ const roleCheckLabels = computed(() =>
 }
 
 .contrast-methodology__summary:hover {
-  color: var(--color-primary);
+  color: var(--accent-text);
 }
 
 .contrast-methodology__body {

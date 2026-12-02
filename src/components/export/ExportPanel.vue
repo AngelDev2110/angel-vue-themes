@@ -146,7 +146,12 @@ function onDownload() {
         </div>
       </div>
 
-      <pre class="export-panel__code"><code>{{ exportedSnippet }}</code></pre>
+      <pre
+        class="export-panel__code"
+        role="region"
+        tabindex="0"
+        :aria-label="`${activeFile.fileName} exported tokens`"
+      ><code>{{ exportedSnippet }}</code></pre>
     </div>
   </div>
 </template>

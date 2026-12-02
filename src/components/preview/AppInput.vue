@@ -3,10 +3,13 @@ withDefaults(
   defineProps<{
     id: string
     label?: string
+    labelHidden?: boolean
     type?: string
     placeholder?: string
+    autocomplete?: string
   }>(),
   {
+    labelHidden: false,
     type: 'text',
   },
 )
@@ -16,12 +19,20 @@ const model = defineModel<string>({ default: '' })
 
 <template>
   <div class="app-input">
-    <label v-if="label" :for="id" class="app-input__label">{{ label }}</label>
+    <label
+      v-if="label"
+      :for="id"
+      class="app-input__label"
+      :class="{ 'visually-hidden': labelHidden }"
+    >
+      {{ label }}
+    </label>
     <input
       :id="id"
       v-model="model"
       :type="type"
       :placeholder="placeholder"
+      :autocomplete="autocomplete"
       class="app-input__field"
     />
   </div>
