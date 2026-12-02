@@ -44,7 +44,7 @@ withDefaults(
 }
 
 .app-chip-button:has(:focus-visible) {
-  outline: 2px solid var(--color-primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
@@ -55,7 +55,7 @@ withDefaults(
 
 .app-chip-button--surface,
 .app-chip-button--background {
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   color: var(--color-text);
 }
 

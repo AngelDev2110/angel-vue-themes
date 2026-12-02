@@ -56,7 +56,7 @@ const model = defineModel<string>({ default: '' })
   height: var(--control-height-md);
   padding: 0 0.85rem;
   border-radius: var(--radius-md);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   background-color: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-sans);
@@ -77,8 +77,9 @@ const model = defineModel<string>({ default: '' })
 }
 
 .app-input__field:focus-visible {
-  outline: none;
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-primary) 22%, transparent);
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-ring) 20%, transparent);
 }
 </style>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
+import { RotateCcw } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
+import { CVD_METADATA } from '../../composables/useColorBlindness'
 import AppChipButton from '../controls/AppChipButton.vue'
 
 const POPOVER_ID_UNSAFE_CHARACTERS = /[^a-z0-9]+/g
@@ -40,12 +42,29 @@ function closePopover() {
   openCheckLabel.value = null
 }
 
+function onListFocusout(event: FocusEvent) {
+  if (!openCheckLabel.value) return
+  const nextTarget = event.relatedTarget as Node | null
+  if (nextTarget && listRef.value?.contains(nextTarget)) return
+  closePopover()
+}
+
+async function onResetVision() {
+  store.resetVisionSimulation()
+  await nextTick()
+  listRef.value?.querySelector<HTMLButtonElement>('.contrast-check__trigger')?.focus()
+}
+
 onClickOutside(listRef, closePopover)
 
-const checks = computed(() => store.contrastChecks)
+const isSimulating = computed(() => store.visionSimulation !== 'normal')
+const activeCvdMeta = computed(() =>
+  store.visionSimulation === 'normal' ? null : CVD_METADATA[store.visionSimulation],
+)
+const checks = computed(() => store.activeContrastChecks)
 
 const roleCheckLabels = computed(() =>
-  store.contrastChecks
+  store.activeContrastChecks
     .filter((check) => check.isRoleCheck)
     .map((check) => check.label)
     .join(', '),
@@ -54,7 +73,19 @@ const roleCheckLabels = computed(() =>
 
 <template>
   <div class="contrast-report">
-    <ul ref="listRef" class="contrast-report__list">
+    <div v-if="activeCvdMeta" class="contrast-report__sim-bar" role="status">
+      <span class="contrast-report__sim-text">
+        Showing contrast under <strong>{{ activeCvdMeta.label }}</strong> ({{
+          activeCvdMeta.shortLabel
+        }})
+      </span>
+      <AppChipButton variant="surface" @click="onResetVision">
+        <RotateCcw class="contrast-report__reset-icon" aria-hidden="true" />
+        Normal
+      </AppChipButton>
+    </div>
+
+    <ul ref="listRef" class="contrast-report__list" role="list" @focusout="onListFocusout">
       <li v-for="check in checks" :key="check.label" class="contrast-check">
         <AppChipButton
           class="contrast-check__trigger"
@@ -65,7 +96,10 @@ const roleCheckLabels = computed(() =>
         >
           <span
             class="contrast-check__sample"
-            :style="{ backgroundColor: check.background, color: check.foreground }"
+            :style="{
+              backgroundColor: check.simulatedBackground,
+              color: check.simulatedForeground,
+            }"
             aria-hidden="true"
           >
             Aa
@@ -87,14 +121,26 @@ const roleCheckLabels = computed(() =>
           :class="{ 'contrast-check__popover--align-end': alignEnd }"
         >
           <div class="contrast-check__color-row">
-            <span class="contrast-check__swatch" :style="{ backgroundColor: check.foreground }" />
+            <span
+              class="contrast-check__swatch"
+              :style="{ backgroundColor: check.simulatedForeground }"
+            />
             <span class="contrast-check__color-role">Text</span>
-            <span class="contrast-check__color-hex">{{ check.foreground }}</span>
+            <span class="contrast-check__color-hex">{{ check.simulatedForeground }}</span>
           </div>
           <div class="contrast-check__color-row">
-            <span class="contrast-check__swatch" :style="{ backgroundColor: check.background }" />
+            <span
+              class="contrast-check__swatch"
+              :style="{ backgroundColor: check.simulatedBackground }"
+            />
             <span class="contrast-check__color-role">Background</span>
-            <span class="contrast-check__color-hex">{{ check.background }}</span>
+            <span class="contrast-check__color-hex">{{ check.simulatedBackground }}</span>
+          </div>
+          <div v-if="isSimulating" class="contrast-check__baseline">
+            <span>Normal vision:</span>
+            <span class="contrast-check__baseline-value">
+              {{ check.normalRatio.toFixed(1) }}:1 ({{ check.normalLevel }})
+            </span>
           </div>
         </div>
       </li>
@@ -142,6 +188,33 @@ const roleCheckLabels = computed(() =>
   gap: 0.75rem;
 }
 
+.contrast-report__sim-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.7rem;
+  border-radius: var(--radius-md);
+  border: 1px solid color-mix(in oklab, var(--color-primary) 34%, var(--border-subtle));
+  background-color: color-mix(in oklab, var(--color-primary) 8%, var(--color-surface));
+}
+
+.contrast-report__sim-text {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.contrast-report__sim-text strong {
+  color: var(--color-text);
+}
+
+.contrast-report__reset-icon {
+  width: 0.74rem;
+  height: 0.74rem;
+  flex-shrink: 0;
+}
+
 .contrast-report__list {
   display: flex;
   flex-wrap: wrap;
@@ -171,12 +244,13 @@ const roleCheckLabels = computed(() =>
   width: 1.35rem;
   height: 1.35rem;
   border-radius: var(--radius-xs);
-  border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-text) 14%, transparent);
   font-family: var(--font-sans);
   font-size: 0.65rem;
   font-weight: 700;
   line-height: 1;
   flex-shrink: 0;
+  forced-color-adjust: none;
 }
 
 .contrast-check__label {
@@ -204,23 +278,23 @@ const roleCheckLabels = computed(() =>
 
 .contrast-check__level--pass {
   background-color: color-mix(
-    in oklch,
+    in oklab,
     var(--color-success) var(--status-bg-weight),
     var(--color-surface)
   );
   border: 1px solid
-    color-mix(in oklch, var(--color-success) var(--status-border-weight), transparent);
-  color: color-mix(in oklch, var(--color-success) var(--status-text-weight), var(--color-text));
+    color-mix(in oklab, var(--color-success) var(--status-border-weight), transparent);
+  color: color-mix(in oklab, var(--color-success) var(--status-text-weight), var(--color-text));
 }
 
 .contrast-check__level--fail {
   background-color: color-mix(
-    in oklch,
+    in oklab,
     var(--color-error) var(--status-bg-weight),
     var(--color-surface)
   );
-  border: 1px solid color-mix(in oklch, var(--color-error) var(--status-border-weight), transparent);
-  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
+  border: 1px solid color-mix(in oklab, var(--color-error) var(--status-border-weight), transparent);
+  color: color-mix(in oklab, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .contrast-check__popover {
@@ -258,6 +332,7 @@ const roleCheckLabels = computed(() =>
   height: 1.65rem;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border-default);
+  forced-color-adjust: none;
 }
 
 .contrast-check__color-role {
@@ -270,6 +345,23 @@ const roleCheckLabels = computed(() =>
 .contrast-check__color-hex {
   font-family: var(--font-mono);
   font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+.contrast-check__baseline {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid var(--border-subtle);
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.contrast-check__baseline-value {
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--color-text);
 }

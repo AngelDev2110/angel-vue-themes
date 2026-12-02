@@ -10,6 +10,7 @@ import AppChipButton from './AppChipButton.vue'
 
 const store = usePaletteStore()
 const pendingDeleteId = ref<string | null>(null)
+const statusAnnouncement = ref('')
 const listRef = ref<HTMLElement | null>(null)
 
 onClickOutside(listRef, () => {
@@ -37,21 +38,25 @@ const savedPalettePreviews = computed(() =>
 
 function onSave() {
   store.saveCurrentPalette()
+  statusAnnouncement.value = 'Palette saved to library.'
 }
 
 function onLoad(id: string) {
   pendingDeleteId.value = null
   store.loadSavedPalette(id)
+  statusAnnouncement.value = 'Saved palette loaded.'
 }
 
 function onDeleteClick(id: string) {
   if (pendingDeleteId.value !== id) {
     pendingDeleteId.value = id
+    statusAnnouncement.value = 'Press delete again to permanently remove this palette.'
     return
   }
 
   store.deleteSavedPalette(id)
   pendingDeleteId.value = null
+  statusAnnouncement.value = 'Saved palette deleted.'
 }
 </script>
 
@@ -77,7 +82,7 @@ function onDeleteClick(id: string) {
       No saved palettes yet. Pick a color and harmony, then save it to build a reusable library.
     </p>
 
-    <ul v-else ref="listRef" class="saved-palettes__list">
+    <ul v-else ref="listRef" class="saved-palettes__list" role="list">
       <li v-for="saved in savedPalettePreviews" :key="saved.id" class="saved-palette">
         <button type="button" class="saved-palette__load" @click="onLoad(saved.id)">
           <span class="visually-hidden">Load palette: </span>
@@ -118,6 +123,8 @@ function onDeleteClick(id: string) {
         </button>
       </li>
     </ul>
+
+    <p class="visually-hidden" role="status">{{ statusAnnouncement }}</p>
   </div>
 </template>
 
@@ -210,6 +217,7 @@ function onDeleteClick(id: string) {
 .saved-palette__swatch {
   flex: 1;
   height: 100%;
+  forced-color-adjust: none;
 }
 
 .saved-palette__meta {
@@ -271,18 +279,18 @@ function onDeleteClick(id: string) {
 
 .saved-palette__delete--confirm {
   padding: 0 0.6rem;
-  border-color: color-mix(in oklch, var(--color-error) var(--status-border-weight), transparent);
+  border-color: color-mix(in oklab, var(--color-error) var(--status-border-weight), transparent);
   background-color: color-mix(
-    in oklch,
+    in oklab,
     var(--color-error) var(--status-bg-weight),
     var(--color-surface)
   );
-  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
+  color: color-mix(in oklab, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .saved-palette__delete--confirm:hover {
-  background-color: color-mix(in oklch, var(--color-error) 18%, var(--color-surface));
-  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
+  background-color: color-mix(in oklab, var(--color-error) 18%, var(--color-surface));
+  color: color-mix(in oklab, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .saved-palette__delete-confirm {

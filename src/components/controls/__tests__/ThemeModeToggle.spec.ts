@@ -76,6 +76,11 @@ describe('ThemeModeToggle', () => {
     await trigger.trigger('keydown.esc')
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
 
+    await trigger.trigger('click')
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(true)
+    await trigger.trigger('keydown', { key: 'Tab' })
+    expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+
     wrapper.unmount()
   })
 

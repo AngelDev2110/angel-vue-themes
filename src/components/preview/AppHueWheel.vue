@@ -74,6 +74,15 @@ const harmonyPolygonPoints = computed(() => {
     .map((point) => `${point.marker.x.toFixed(2)},${point.marker.y.toFixed(2)}`)
     .join(' ')
 })
+
+const accessibleLabel = computed(() => {
+  const angles = points.value
+    .filter((point) => point.showLabel)
+    .map((point) => `${point.hue}°`)
+    .join(', ')
+
+  return angles ? `OKLCH hue wheel with hues at ${angles}` : 'OKLCH hue wheel'
+})
 </script>
 
 <template>
@@ -81,7 +90,7 @@ const harmonyPolygonPoints = computed(() => {
     :viewBox="`0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`"
     class="hue-wheel"
     role="img"
-    aria-label="OKLCH hue wheel"
+    :aria-label="accessibleLabel"
   >
     <circle :cx="CENTER.x" :cy="CENTER.y" :r="WHEEL_RADIUS - 14" class="hue-wheel__inner-guide" />
 
@@ -154,6 +163,7 @@ const harmonyPolygonPoints = computed(() => {
   width: 100%;
   max-width: 12.5rem;
   display: block;
+  forced-color-adjust: none;
 }
 
 .hue-wheel__inner-guide {

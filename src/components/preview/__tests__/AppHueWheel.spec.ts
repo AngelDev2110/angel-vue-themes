@@ -14,6 +14,7 @@ describe('AppHueWheel', () => {
     })
 
     expect(wrapper.findAll('.hue-wheel__marker')).toHaveLength(2)
+    expect(wrapper.get('svg').attributes('aria-label')).toContain('OKLCH hue wheel with hues at')
   })
 
   it('collapses colors that share the same hue into a single degree label', () => {

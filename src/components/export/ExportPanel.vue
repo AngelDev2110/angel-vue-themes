@@ -153,6 +153,10 @@ function onDownload() {
         :aria-label="`${activeFile.fileName} exported tokens`"
       ><code>{{ exportedSnippet }}</code></pre>
     </div>
+
+    <p class="visually-hidden" role="status">
+      {{ copied ? `Copied ${activeFile.fileName} to clipboard` : '' }}
+    </p>
   </div>
 </template>
 
@@ -220,7 +224,7 @@ function onDownload() {
   min-height: 1.75rem;
   padding: 0.25rem 0.6rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   background-color: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-sans);

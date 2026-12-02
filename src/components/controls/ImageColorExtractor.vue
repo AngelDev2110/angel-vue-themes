@@ -35,6 +35,7 @@ async function onFileChange(event: Event) {
       tag="label"
       class="image-color-extractor__upload"
       :class="{ 'image-color-extractor__upload--busy': isExtracting }"
+      :aria-busy="isExtracting ? 'true' : undefined"
     >
       <input
         type="file"
@@ -46,6 +47,10 @@ async function onFileChange(event: Event) {
       <ImagePlus class="image-color-extractor__icon" aria-hidden="true" />
       {{ isExtracting ? 'Extracting...' : 'From image' }}
     </AppChipButton>
+
+    <p class="visually-hidden" role="status">
+      {{ isExtracting ? 'Extracting dominant color from image.' : '' }}
+    </p>
 
     <p v-if="errorMessage" class="image-color-extractor__error" role="alert">{{ errorMessage }}</p>
   </div>
@@ -86,7 +91,7 @@ async function onFileChange(event: Event) {
   margin: 0;
   font-size: 0.75rem;
   color: color-mix(
-    in oklch,
+    in oklab,
     var(--color-error, #b3261e) var(--status-text-weight),
     var(--color-text)
   );

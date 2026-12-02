@@ -36,8 +36,12 @@ const {
 </script>
 
 <template>
-  <ol class="palette-swatches">
-    <li v-for="specimen in specimens" :key="specimen.number" class="specimen">
+  <div>
+    <p class="visually-hidden" role="status">
+      {{ copied && copiedText ? `Copied ${copiedText} to clipboard` : '' }}
+    </p>
+    <ol class="palette-swatches" role="list">
+      <li v-for="specimen in specimens" :key="specimen.number" class="specimen">
       <div class="specimen__swatch" :style="{ backgroundColor: specimen.hex }" />
 
       <div class="specimen__body">
@@ -68,7 +72,8 @@ const {
         </span>
       </div>
     </li>
-  </ol>
+    </ol>
+  </div>
 </template>
 
 <style scoped>
@@ -101,7 +106,8 @@ const {
 .specimen__swatch {
   width: 100%;
   height: 3.75rem;
-  box-shadow: inset 0 -1px 0 color-mix(in oklch, var(--color-text) 10%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in oklab, var(--color-text) 10%, transparent);
+  forced-color-adjust: none;
   transition: background-color 0.15s ease;
 }
 
