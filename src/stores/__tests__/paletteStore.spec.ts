@@ -35,6 +35,27 @@ describe('usePaletteStore', () => {
     expect(store.history).toEqual([])
   })
 
+  it('deduplicates history, excludes the active color, and caps history at 6 entries', () => {
+    const store = usePaletteStore()
+
+    store.setBaseColor('#c75138')
+    store.setBaseColor('#3366cc')
+    store.setBaseColor('#c75138')
+    store.setBaseColor('#3366cc')
+
+    expect(store.history).toEqual(['#c75138'])
+
+    const extras = ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777']
+    for (const hex of extras) {
+      store.setBaseColor(hex)
+    }
+
+    expect(store.history).toHaveLength(6)
+    expect(store.history).not.toContain(store.baseColor)
+    expect(new Set(store.history).size).toBe(6)
+    expect(store.history[0]).toBe('#666666')
+  })
+
   it('recomputes the palette size when the harmony type changes', () => {
     const store = usePaletteStore()
 
@@ -399,5 +420,86 @@ describe('usePaletteStore', () => {
       Object.keys({ ...store.semanticPalette, ...store.statusPalette }).length + 2
 
     expect(store.contrastChecks).toHaveLength(expectedCount)
+  })
+
+  it('defaults vision simulation to normal and keeps simulated outputs equal to real tokens', () => {
+    const store = usePaletteStore()
+
+    expect(store.visionSimulation).toBe('normal')
+    expect(store.simulatedPalette).toEqual(store.palette)
+    expect(store.simulatedThemeVariables).toEqual(store.themeVariables)
+  })
+
+  it('simulates preview tokens and contrast without mutating real or exported theme variables', () => {
+    const store = usePaletteStore()
+    const realPalette = [...store.palette]
+    const realThemeVars = { ...store.themeVariables }
+    const realLightVars = { ...store.lightThemeVariables }
+    const realDarkVars = { ...store.darkThemeVariables }
+
+    store.setVisionSimulation('protanopia')
+
+    expect(store.visionSimulation).toBe('protanopia')
+    expect(store.palette).toEqual(realPalette)
+    expect(store.themeVariables).toEqual(realThemeVars)
+    expect(store.lightThemeVariables).toEqual(realLightVars)
+    expect(store.darkThemeVariables).toEqual(realDarkVars)
+    expect(store.simulatedThemeVariables.error).not.toBe(realThemeVars.error)
+
+    const errorCheck = store.activeContrastChecks.find((check) => check.label === 'Error')
+    expect(errorCheck?.isRegression).toBe(true)
+    expect(errorCheck?.level).toBe('Fail')
+
+    store.resetVisionSimulation()
+    expect(store.visionSimulation).toBe('normal')
+    expect(store.simulatedThemeVariables).toEqual(realThemeVars)
+  })
+
+  it('audits all four CVD conditions and avoids false primary alias conflicts in monochromatic mode', () => {
+    const store = usePaletteStore()
+
+    expect(store.cvdAudits.map((audit) => audit.type)).toEqual([
+      'protanopia',
+      'deuteranopia',
+      'tritanopia',
+      'achromatopsia',
+    ])
+    expect(store.dichromacyIssueCount).toBeGreaterThan(0)
+    expect(store.affectedDichromacyCount).toBeGreaterThan(0)
+
+    store.setHarmonyType('monochromatic')
+    const deutanAudit = store.cvdAudits.find((audit) => audit.type === 'deuteranopia')
+    expect(deutanAudit?.brandSwatches.map((swatch) => swatch.key)).toEqual([
+      'primary-1',
+      'primary-2',
+      'primary-3',
+      'primary-4',
+      'primary-5',
+    ])
+    expect(deutanAudit?.brandConflicts.every((conflict) => conflict.distance > 0)).toBe(true)
+  })
+
+  it('auto-fixes status and brand color-blindness issues in one action and supports undo', () => {
+    const store = usePaletteStore()
+    store.setHarmonyType('triadic')
+
+    expect(store.dichromacyIssueCount).toBeGreaterThan(0)
+    expect(store.canUndoCvdFix).toBe(false)
+
+    store.autoFixForColorBlindness()
+
+    expect(store.statusHueMode).toBe('accessible')
+    expect(Object.keys(store.fineTuneAdjustments).length).toBeGreaterThan(0)
+    expect(store.dichromacyIssueCount).toBe(0)
+    expect(store.achromatopsiaIssueCount).toBe(0)
+    expect(store.totalCvdIssueCount).toBe(0)
+    expect(store.canUndoCvdFix).toBe(true)
+
+    store.undoCvdAutoFix()
+
+    expect(store.statusHueMode).toBe('fixed')
+    expect(store.fineTuneAdjustments).toEqual({})
+    expect(store.dichromacyIssueCount).toBeGreaterThan(0)
+    expect(store.canUndoCvdFix).toBe(false)
   })
 })

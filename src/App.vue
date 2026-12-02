@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, ref } from 'vue'
+import { computed, defineAsyncComponent, nextTick, ref } from 'vue'
 import { Globe, RotateCcw } from '@lucide/vue'
 import ColorPicker from './components/controls/ColorPicker.vue'
 import ThemeModeToggle from './components/controls/ThemeModeToggle.vue'
@@ -16,13 +16,14 @@ import { usePaletteStore } from './stores/paletteStore'
 const PaletteFineTuner = defineAsyncComponent(
   () => import('./components/controls/PaletteFineTuner.vue'),
 )
-const ContrastReport = defineAsyncComponent(
-  () => import('./components/preview/ContrastReport.vue'),
+const ContrastReport = defineAsyncComponent(() => import('./components/preview/ContrastReport.vue'))
+const ColorBlindnessAudit = defineAsyncComponent(
+  () => import('./components/preview/ColorBlindnessAudit.vue'),
 )
 const SavedPalettes = defineAsyncComponent(() => import('./components/controls/SavedPalettes.vue'))
 const ExportPanel = defineAsyncComponent(() => import('./components/export/ExportPanel.vue'))
 
-type InspectorTab = 'palette' | 'tune' | 'contrast' | 'saved' | 'export'
+type InspectorTab = 'palette' | 'tune' | 'contrast' | 'vision' | 'saved' | 'export'
 
 interface InspectorTabItem {
   id: InspectorTab
@@ -33,6 +34,7 @@ const INSPECTOR_TABS: readonly InspectorTabItem[] = [
   { id: 'palette', label: 'Palette' },
   { id: 'tune', label: 'Tune' },
   { id: 'contrast', label: 'Contrast' },
+  { id: 'vision', label: 'Vision' },
   { id: 'saved', label: 'Saved' },
   { id: 'export', label: 'Export' },
 ]
@@ -49,8 +51,15 @@ const wheelColors = computed(() =>
 const adjustedCount = computed(() => Object.keys(store.fineTuneAdjustments).length)
 
 const failingContrastCount = computed(
-  () => store.contrastChecks.filter((check) => check.level === 'Fail').length,
+  () => store.activeContrastChecks.filter((check) => check.level === 'Fail').length,
 )
+
+const visionBadgeTooltip = computed(() => {
+  const count = store.totalCvdIssueCount
+  const unit = count === 1 ? 'color-vision issue' : 'color-vision issues'
+
+  return `${count} ${unit} across Protanopia, Deuteranopia, Tritanopia & Achromatopsia`
+})
 
 function selectTab(tabId: InspectorTab) {
   activeTab.value = tabId
@@ -69,6 +78,12 @@ function onTabKeydown(event: KeyboardEvent, currentIndex: number) {
 
   selectTab(nextTab.id)
   tabButtonRefs.value[nextIndex]?.focus()
+}
+
+async function onResetAllFineTuneAdjustments() {
+  store.resetAllFineTuneAdjustments()
+  await nextTick()
+  ;(document.getElementById('fine-tune-0-l') ?? document.getElementById('tab-tune'))?.focus()
 }
 
 useThemeInjector()
@@ -124,8 +139,18 @@ useThemeInjector()
                 <span
                   v-else-if="tab.id === 'contrast' && failingContrastCount > 0"
                   class="inspector__badge inspector__badge--warn"
+                  :title="`${failingContrastCount} failing WCAG AA contrast checks`"
                 >
                   {{ failingContrastCount }}
+                  <span class="visually-hidden"> failing contrast checks</span>
+                </span>
+                <span
+                  v-else-if="tab.id === 'vision' && store.totalCvdIssueCount > 0"
+                  class="inspector__badge inspector__badge--warn"
+                  :title="visionBadgeTooltip"
+                >
+                  {{ store.totalCvdIssueCount }}
+                  <span class="visually-hidden"> color-vision issues</span>
                 </span>
                 <span
                   v-else-if="tab.id === 'saved' && store.savedPalettes.length > 0"
@@ -176,7 +201,7 @@ useThemeInjector()
                 <AppChipButton
                   v-if="adjustedCount > 0"
                   variant="ghost"
-                  @click="store.resetAllFineTuneAdjustments"
+                  @click="onResetAllFineTuneAdjustments"
                 >
                   <RotateCcw class="reset-icon" aria-hidden="true" />
                   Reset all
@@ -201,6 +226,28 @@ useThemeInjector()
                 </div>
               </div>
               <ContrastReport v-if="mountedTabs.has('contrast')" />
+            </div>
+
+            <div
+              v-show="activeTab === 'vision'"
+              id="tabpanel-vision"
+              role="tabpanel"
+              aria-labelledby="tab-vision"
+              class="inspector__tabpanel"
+            >
+              <div class="section-header">
+                <div>
+                  <h2 class="section-heading">Color vision &amp; blindness</h2>
+                  <p class="section-caption">
+                    Check distinguishability across brand and status roles, inspect WCAG drops under
+                    CVD, and simulate directly on the live preview.
+                  </p>
+                </div>
+              </div>
+              <ColorBlindnessAudit
+                v-if="mountedTabs.has('vision')"
+                @open-tune="selectTab('tune')"
+              />
             </div>
 
             <div
@@ -334,11 +381,12 @@ useThemeInjector()
 
 .inspector__eyebrow {
   margin: 0;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--font-sans);
+  font-size: 1.05rem;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--accent-text);
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--color-text);
 }
 
 .inspector__description {
@@ -378,15 +426,15 @@ useThemeInjector()
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 0.35rem;
+  gap: 0.3rem;
   min-height: 2rem;
-  padding: 0.35rem 0.6rem;
+  padding: 0.35rem 0.48rem;
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-secondary);
   font-family: var(--font-sans);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -425,11 +473,11 @@ useThemeInjector()
 
 .inspector__badge--warn {
   background-color: color-mix(
-    in oklch,
+    in oklab,
     var(--color-error) var(--status-bg-weight),
     var(--color-surface)
   );
-  color: color-mix(in oklch, var(--color-error) var(--status-text-weight), var(--color-text));
+  color: color-mix(in oklab, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .inspector__tabpanel {

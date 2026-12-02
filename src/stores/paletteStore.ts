@@ -11,19 +11,41 @@ import {
   type WcagLevel,
 } from '../composables/useColorMath'
 import { generateHarmony, type HarmonyType } from '../composables/useHarmonyGenerator'
-import { formatRoleLabel, mapPaletteToRoles } from '../composables/useSemanticPalette'
+import {
+  formatRoleLabel,
+  getPaletteRoleNames,
+  mapPaletteToRoles,
+} from '../composables/useSemanticPalette'
 import { generateNeutralRoles, type ThemeMode } from '../composables/useNeutralPalette'
-import { generateStatusRoles } from '../composables/useStatusPalette'
+import { generateAccessibleStatusRoles, generateStatusRoles } from '../composables/useStatusPalette'
 import { generateOnColorRoles } from '../composables/useOnColorRoles'
 import {
   applyAdjustment,
   NO_ADJUSTMENT,
   type OklchAdjustment,
 } from '../composables/useColorFineTuning'
+import {
+  auditPaletteForCvd,
+  CVD_TYPES,
+  evaluateContrastUnderVision,
+  simulateCvdHex,
+  simulatePaletteVariables,
+  solveCvdSafeBrandAdjustments,
+  type ColorRoleEntry,
+  type ContrastPairInput,
+  type CvdTypeAudit,
+  type SimulatedContrastCheck,
+  type VisionSimulationMode,
+} from '../composables/useColorBlindness'
 
-export type StatusHueMode = 'fixed' | 'dynamic'
+export type StatusHueMode = 'fixed' | 'dynamic' | 'accessible'
 
 export type FineTuneAdjustments = Record<number, OklchAdjustment>
+
+interface CvdFixSnapshot {
+  statusHueMode: StatusHueMode
+  fineTuneAdjustments: FineTuneAdjustments
+}
 
 export interface ContrastCheckResult {
   label: string
@@ -46,7 +68,7 @@ export interface SavedPalette {
 const DEFAULT_BASE_COLOR = '#3366cc'
 const DEFAULT_HARMONY_TYPE: HarmonyType = 'complementary'
 const DEFAULT_STATUS_HUE_MODE: StatusHueMode = 'fixed'
-const MAX_HISTORY_LENGTH = 10
+export const MAX_HISTORY_LENGTH = 6
 const MAX_SAVED_PALETTES = 20
 const SAVED_PALETTES_STORAGE_KEY = 'palette-editor:saved-palettes'
 const STATUS_HUE_REFERENCE = hexToOklch(DEFAULT_BASE_COLOR).h
@@ -62,6 +84,8 @@ export const usePaletteStore = defineStore('palette', () => {
   const statusHueMode = ref<StatusHueMode>(DEFAULT_STATUS_HUE_MODE)
   const history = ref<string[]>([])
   const fineTuneAdjustments = ref<FineTuneAdjustments>({})
+  const visionSimulation = ref<VisionSimulationMode>('normal')
+  const lastCvdFixSnapshot = ref<CvdFixSnapshot | null>(null)
   const savedPalettes = useLocalStorage<SavedPalette[]>(SAVED_PALETTES_STORAGE_KEY, [])
   const colorMode = useColorMode({ emitAuto: true })
 
@@ -85,6 +109,10 @@ export const usePaletteStore = defineStore('palette', () => {
   )
 
   function buildStatusPalette(mode: ThemeMode) {
+    if (statusHueMode.value === 'accessible') {
+      return generateAccessibleStatusRoles(mode)
+    }
+
     return generateStatusRoles(mode, statusHueShift.value)
   }
 
@@ -117,7 +145,7 @@ export const usePaletteStore = defineStore('palette', () => {
   const lightThemeVariables = computed(() => buildThemeVariables('light'))
   const darkThemeVariables = computed(() => buildThemeVariables('dark'))
 
-  const contrastChecks = computed<ContrastCheckResult[]>(() => {
+  const contrastPairs = computed<ContrastPairInput[]>(() => {
     const fills = { ...semanticPalette.value, ...statusPalette.value }
     const rolePairs = Object.entries(fills).map(([role, background]) => {
       const foreground = onColorPalette.value[`on-${role}`]
@@ -133,7 +161,7 @@ export const usePaletteStore = defineStore('palette', () => {
       }
     })
 
-    const neutralPairs = [
+    const neutralPairs: ContrastPairInput[] = [
       {
         label: 'Body text',
         foreground: neutralPalette.value.text,
@@ -148,48 +176,188 @@ export const usePaletteStore = defineStore('palette', () => {
       },
     ]
 
-    return [...rolePairs, ...neutralPairs].map((pair) => {
+    return [...rolePairs, ...neutralPairs]
+  })
+
+  const contrastChecks = computed<ContrastCheckResult[]>(() =>
+    contrastPairs.value.map((pair) => {
       const ratio = getContrastRatio(hexToRgb(pair.foreground), hexToRgb(pair.background))
 
       return { ...pair, ratio, level: getWcagLevel(ratio) }
+    }),
+  )
+
+  const activeContrastChecks = computed<SimulatedContrastCheck[]>(() =>
+    evaluateContrastUnderVision(contrastPairs.value, visionSimulation.value),
+  )
+
+  const simulatedPalette = computed(() =>
+    palette.value.map((hex) => simulateCvdHex(hex, visionSimulation.value)),
+  )
+
+  const simulatedSemanticPalette = computed(() =>
+    simulatePaletteVariables(semanticPalette.value, visionSimulation.value),
+  )
+
+  const simulatedThemeVariables = computed(() =>
+    simulatePaletteVariables(themeVariables.value, visionSimulation.value),
+  )
+
+  const brandRoleEntries = computed<ColorRoleEntry[]>(() => {
+    const roleNames = getPaletteRoleNames(harmonyType.value, palette.value.length)
+
+    return palette.value.map((hex, index) => {
+      const key = roleNames[index] ?? `color-${index + 1}`
+
+      return { key, label: formatRoleLabel(key), hex }
     })
   })
 
-  function pushToHistory(hex: string) {
-    if (history.value[0] === hex) return
+  const statusRoleEntries = computed<ColorRoleEntry[]>(() =>
+    Object.entries(statusPalette.value).map(([key, hex]) => ({
+      key,
+      label: formatRoleLabel(key),
+      hex,
+    })),
+  )
 
-    history.value = [hex, ...history.value].slice(0, MAX_HISTORY_LENGTH)
+  const cvdAudits = computed<CvdTypeAudit[]>(() =>
+    CVD_TYPES.map((type) =>
+      auditPaletteForCvd(
+        type,
+        brandRoleEntries.value,
+        statusRoleEntries.value,
+        contrastPairs.value,
+      ),
+    ),
+  )
+
+  const dichromacyIssueCount = computed(() =>
+    cvdAudits.value
+      .filter((audit) => audit.metadata.isDichromacy)
+      .reduce(
+        (total, audit) => total + audit.conflicts.length + audit.contrastRegressions.length,
+        0,
+      ),
+  )
+
+  const achromatopsiaIssueCount = computed(() =>
+    cvdAudits.value
+      .filter((audit) => !audit.metadata.isDichromacy)
+      .reduce(
+        (total, audit) => total + audit.conflicts.length + audit.contrastRegressions.length,
+        0,
+      ),
+  )
+
+  const totalCvdIssueCount = computed(
+    () => dichromacyIssueCount.value + achromatopsiaIssueCount.value,
+  )
+
+  const affectedDichromacyCount = computed(
+    () =>
+      cvdAudits.value.filter(
+        (audit) =>
+          audit.metadata.isDichromacy &&
+          (audit.conflicts.length > 0 || audit.contrastRegressions.length > 0),
+      ).length,
+  )
+
+  const canUndoCvdFix = computed(() => lastCvdFixSnapshot.value !== null)
+
+  function clearCvdFixSnapshot() {
+    lastCvdFixSnapshot.value = null
   }
 
-  function setBaseColor(hex: string) {
-    if (hex === baseColor.value) return
+  function pushToHistory(previousHex: string, activeHex = baseColor.value) {
+    const normalizedPrev = previousHex.toLowerCase()
+    const normalizedActive = activeHex.toLowerCase()
+    if (normalizedPrev === normalizedActive) return
 
-    pushToHistory(baseColor.value)
-    baseColor.value = hex
+    const deduped = history.value.filter(
+      (entry) => entry !== normalizedPrev && entry !== normalizedActive,
+    )
+    history.value = [normalizedPrev, ...deduped].slice(0, MAX_HISTORY_LENGTH)
+  }
+
+  function setBaseColor(hex: string, options?: { recordHistory?: boolean }) {
+    const normalized = hex.toLowerCase()
+    if (normalized === baseColor.value) return
+
+    clearCvdFixSnapshot()
+    if (options?.recordHistory !== false) {
+      pushToHistory(baseColor.value, normalized)
+    }
+    baseColor.value = normalized
   }
 
   function setHarmonyType(type: HarmonyType) {
+    clearCvdFixSnapshot()
     harmonyType.value = type
   }
 
   function setStatusHueMode(mode: StatusHueMode) {
+    clearCvdFixSnapshot()
     statusHueMode.value = mode
   }
 
   function setFineTuneAdjustment(index: number, adjustment: OklchAdjustment) {
+    clearCvdFixSnapshot()
     fineTuneAdjustments.value = { ...fineTuneAdjustments.value, [index]: adjustment }
   }
 
   function resetFineTuneAdjustment(index: number) {
     if (!(index in fineTuneAdjustments.value)) return
 
+    clearCvdFixSnapshot()
     const next = { ...fineTuneAdjustments.value }
     delete next[index]
     fineTuneAdjustments.value = next
   }
 
   function resetAllFineTuneAdjustments() {
+    clearCvdFixSnapshot()
     fineTuneAdjustments.value = {}
+  }
+
+  function autoFixForColorBlindness() {
+    if (totalCvdIssueCount.value === 0) return
+
+    const statusLabels = new Set(statusRoleEntries.value.map((entry) => entry.label))
+    const brandLabels = new Set(brandRoleEntries.value.map((entry) => entry.label))
+
+    const needsStatusFix = cvdAudits.value.some(
+      (audit) =>
+        audit.statusConflicts.length > 0 ||
+        audit.contrastRegressions.some((check) => statusLabels.has(check.label)),
+    )
+    const needsBrandFix = cvdAudits.value.some(
+      (audit) =>
+        audit.brandConflicts.length > 0 ||
+        audit.contrastRegressions.some((check) => brandLabels.has(check.label)),
+    )
+
+    lastCvdFixSnapshot.value = {
+      statusHueMode: statusHueMode.value,
+      fineTuneAdjustments: { ...fineTuneAdjustments.value },
+    }
+
+    if (needsStatusFix) {
+      statusHueMode.value = 'accessible'
+    }
+
+    if (needsBrandFix) {
+      fineTuneAdjustments.value = solveCvdSafeBrandAdjustments(paletteOklch.value)
+    }
+  }
+
+  function undoCvdAutoFix() {
+    if (!lastCvdFixSnapshot.value) return
+
+    const snapshot = lastCvdFixSnapshot.value
+    statusHueMode.value = snapshot.statusHueMode
+    fineTuneAdjustments.value = { ...snapshot.fineTuneAdjustments }
+    lastCvdFixSnapshot.value = null
   }
 
   function isSameAsCurrentPalette(saved: SavedPalette) {
@@ -246,27 +414,47 @@ export const usePaletteStore = defineStore('palette', () => {
     colorMode.value = mode
   }
 
+  function setVisionSimulation(mode: VisionSimulationMode) {
+    visionSimulation.value = mode
+  }
+
+  function resetVisionSimulation() {
+    visionSimulation.value = 'normal'
+  }
+
   return {
     baseColor,
     harmonyType,
     statusHueMode,
     history,
     fineTuneAdjustments,
+    visionSimulation,
     savedPalettes,
     paletteOklch,
     palette,
+    simulatedPalette,
     semanticPalette,
+    simulatedSemanticPalette,
     statusPalette,
     onColorPalette,
     neutralPalette,
     themeVariables,
+    simulatedThemeVariables,
     lightThemeVariables,
     darkThemeVariables,
     contrastChecks,
+    activeContrastChecks,
+    cvdAudits,
+    dichromacyIssueCount,
+    achromatopsiaIssueCount,
+    totalCvdIssueCount,
+    affectedDichromacyCount,
+    canUndoCvdFix,
     themeModePreference,
     resolvedThemeMode,
     isCurrentPaletteSaved,
     setBaseColor,
+    recordBaseColorHistory: pushToHistory,
     randomizeBaseColor,
     setHarmonyType,
     setStatusHueMode,
@@ -274,6 +462,10 @@ export const usePaletteStore = defineStore('palette', () => {
     resetFineTuneAdjustment,
     resetAllFineTuneAdjustments,
     setThemeMode,
+    setVisionSimulation,
+    resetVisionSimulation,
+    autoFixForColorBlindness,
+    undoCvdAutoFix,
     saveCurrentPalette,
     loadSavedPalette,
     deleteSavedPalette,

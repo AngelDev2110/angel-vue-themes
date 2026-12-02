@@ -33,4 +33,35 @@ describe('LivePreviewStage', () => {
 
     expect(wrapper.findAll('.role-ramp__item')).toHaveLength(5)
   })
+
+  it('applies simulated CSS variables, shows a resettable banner, and returns focus to the vision control on reset', async () => {
+    const store = usePaletteStore()
+    const wrapper = mount(LivePreviewStage, { attachTo: document.body })
+
+    expect(wrapper.find('.stage-frame__sim-banner').exists()).toBe(false)
+    expect(wrapper.get('.stage-frame__canvas').classes()).not.toContain(
+      'stage-frame__canvas--simulated',
+    )
+
+    store.setVisionSimulation('protanopia')
+    await wrapper.vm.$nextTick()
+
+    const banner = wrapper.get('.stage-frame__sim-banner')
+    expect(banner.text()).toContain('Protanopia')
+
+    const canvas = wrapper.get('.stage-frame__canvas')
+    expect(canvas.classes()).toContain('stage-frame__canvas--simulated')
+    expect(canvas.attributes('style')).toContain(
+      `--color-error: ${store.simulatedThemeVariables.error}`,
+    )
+
+    await banner.get('button').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.visionSimulation).toBe('normal')
+    expect(wrapper.find('.stage-frame__sim-banner').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('.vision-control__trigger').element)
+
+    wrapper.unmount()
+  })
 })

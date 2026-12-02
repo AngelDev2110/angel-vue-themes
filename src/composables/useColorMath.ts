@@ -12,13 +12,13 @@ export interface Oklch {
   h: number
 }
 
-interface Oklab {
+export interface Oklab {
   l: number
   a: number
   b: number
 }
 
-interface LinearRgb {
+export interface LinearRgb {
   r: number
   g: number
   b: number
@@ -94,7 +94,7 @@ function linearChannelToSrgb(channel: number): number {
   return normalized * 255
 }
 
-function rgbToLinearRgb(rgb: RGB): LinearRgb {
+export function rgbToLinearRgb(rgb: RGB): LinearRgb {
   return {
     r: srgbChannelToLinear(rgb.r),
     g: srgbChannelToLinear(rgb.g),
@@ -102,7 +102,7 @@ function rgbToLinearRgb(rgb: RGB): LinearRgb {
   }
 }
 
-function linearRgbToRgb(linear: LinearRgb): RGB {
+export function linearRgbToRgb(linear: LinearRgb): RGB {
   return {
     r: linearChannelToSrgb(linear.r),
     g: linearChannelToSrgb(linear.g),
@@ -134,7 +134,7 @@ const LMS_TO_LINEAR_SRGB: Matrix3 = [
   [-0.0041960863, -0.7034186147, 1.707614701],
 ]
 
-function linearRgbToOklab({ r, g, b }: LinearRgb): Oklab {
+export function linearRgbToOklab({ r, g, b }: LinearRgb): Oklab {
   const [l, m, s] = multiplyMatrix3(LINEAR_SRGB_TO_LMS, [r, g, b])
   const [okL, okA, okB] = multiplyMatrix3(LMS_PRIME_TO_OKLAB, [
     Math.cbrt(l),
@@ -189,7 +189,7 @@ export function oklchToHex(oklch: Oklch): string {
   return rgbToHex(oklchToRgb(oklch))
 }
 
-const WCAG_LUMINANCE_WEIGHTS: Vector3 = [0.2126, 0.7152, 0.0722]
+export const WCAG_LUMINANCE_WEIGHTS: Vector3 = [0.2126, 0.7152, 0.0722]
 const WCAG_CONTRAST_OFFSET = 0.05
 
 export function getRelativeLuminance(rgb: RGB): number {
