@@ -15,7 +15,10 @@ describe('PaletteFineTuner', () => {
 
     const rows = wrapper.findAll('.fine-tuner__row')
     expect(rows).toHaveLength(store.palette.length)
-    expect(rows[0]?.findAll('input[type="range"]')).toHaveLength(3)
+    const sliders = rows[0]?.findAll('input[type="range"]')
+    expect(sliders).toHaveLength(3)
+    expect(sliders?.[0]?.attributes('aria-valuetext')).toContain('% lightness')
+    expect(sliders?.[2]?.attributes('aria-valuetext')).toContain('degrees')
   })
 
   it('adds a row when the harmony generates more colors', async () => {

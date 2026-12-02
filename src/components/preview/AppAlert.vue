@@ -21,7 +21,9 @@ const icon = computed(() => ICON_BY_VARIANT[props.variant])
 
 <template>
   <div class="app-alert" :class="`app-alert--${variant}`" :role="live ? 'alert' : undefined">
-    <component :is="icon" class="app-alert__icon" aria-hidden="true" />
+    <span class="app-alert__icon-badge" aria-hidden="true">
+      <component :is="icon" class="app-alert__icon" />
+    </span>
 
     <div class="app-alert__body">
       <p v-if="$slots.title" class="app-alert__title"><slot name="title" /></p>
@@ -33,17 +35,15 @@ const icon = computed(() => ICON_BY_VARIANT[props.variant])
 <style scoped>
 .app-alert {
   --alert-tone: var(--color-info);
+  --alert-on-tone: var(--color-on-info, #ffffff);
   display: flex;
   align-items: flex-start;
   gap: 0.7rem;
-  padding: 0.8rem 0.95rem;
+  padding: 0.78rem 0.9rem;
   border-radius: var(--radius-md);
-  border: 1px solid color-mix(in oklch, var(--alert-tone) var(--status-border-weight), transparent);
-  background-color: color-mix(
-    in oklch,
-    var(--alert-tone) var(--status-bg-weight),
-    var(--color-surface)
-  );
+  border: 1px solid color-mix(in oklab, var(--alert-tone) 34%, transparent);
+  border-inline-start: 4px solid var(--alert-tone);
+  background-color: color-mix(in oklab, var(--alert-tone) 13%, var(--color-surface));
   color: var(--color-text);
   font-size: 0.84rem;
   line-height: 1.45;
@@ -53,12 +53,26 @@ const icon = computed(() => ICON_BY_VARIANT[props.variant])
     color 0.2s ease;
 }
 
-.app-alert__icon {
-  width: 1.05rem;
-  height: 1.05rem;
+.app-alert__icon-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--alert-tone);
+  color: var(--alert-on-tone);
   flex-shrink: 0;
-  margin-top: 0.12rem;
-  color: color-mix(in oklch, var(--alert-tone) var(--status-text-weight), var(--color-text));
+  margin-top: 0.05rem;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.app-alert__icon {
+  width: 0.95rem;
+  height: 0.95rem;
+  flex-shrink: 0;
 }
 
 .app-alert__body {
@@ -80,17 +94,21 @@ const icon = computed(() => ICON_BY_VARIANT[props.variant])
 
 .app-alert--success {
   --alert-tone: var(--color-success);
+  --alert-on-tone: var(--color-on-success, #000000);
 }
 
 .app-alert--warning {
   --alert-tone: var(--color-warning);
+  --alert-on-tone: var(--color-on-warning, #000000);
 }
 
 .app-alert--error {
   --alert-tone: var(--color-error);
+  --alert-on-tone: var(--color-on-error, #ffffff);
 }
 
 .app-alert--info {
   --alert-tone: var(--color-info);
+  --alert-on-tone: var(--color-on-info, #ffffff);
 }
 </style>

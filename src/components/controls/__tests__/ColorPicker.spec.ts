@@ -57,6 +57,13 @@ describe('ColorPicker', () => {
     await dynamicOption?.trigger('click')
 
     expect(store.statusHueMode).toBe('dynamic')
+
+    const cvdSafeOption = wrapper
+      .findAll('[role="radio"]')
+      .find((option) => option.text() === 'CVD-safe')
+    await cvdSafeOption?.trigger('click')
+
+    expect(store.statusHueMode).toBe('accessible')
   })
 
   it('updates the base color when a valid hex is typed and reverts invalid input on blur', async () => {
@@ -68,8 +75,10 @@ describe('ColorPicker', () => {
     expect(store.baseColor).toBe('#1d8a68')
 
     await hexInput.setValue('invalid')
+    expect(hexInput.attributes('aria-invalid')).toBe('true')
     await hexInput.trigger('blur')
     expect((hexInput.element as HTMLInputElement).value).toBe('#1d8a68')
+    expect(wrapper.get('#base-color-hex-feedback').text()).toContain('reverted to #1d8a68')
   })
 
   it('shows recent colors once the base color changes and restores them on click', async () => {
@@ -84,5 +93,31 @@ describe('ColorPicker', () => {
     await restoreButton.trigger('click')
 
     expect(store.baseColor).toBe(initialHex)
+    expect(store.history).toEqual(['#c75138'])
+  })
+
+  it('caps recent swatches at 6 and avoids flooding history during color input drags', async () => {
+    const wrapper = mount(ColorPicker)
+    const store = usePaletteStore()
+    const colorInput = wrapper.get('input[type="color"]')
+
+    ;(colorInput.element as HTMLInputElement).value = '#aa1111'
+    await colorInput.trigger('input')
+    ;(colorInput.element as HTMLInputElement).value = '#aa2222'
+    await colorInput.trigger('input')
+    ;(colorInput.element as HTMLInputElement).value = '#aa3333'
+    await colorInput.trigger('input')
+    await colorInput.trigger('change')
+
+    expect(store.baseColor).toBe('#aa3333')
+    expect(store.history).toEqual(['#3366cc'])
+
+    for (const hex of ['#111111', '#222222', '#333333', '#444444', '#555555', '#666666', '#777777']) {
+      store.setBaseColor(hex)
+    }
+    await wrapper.vm.$nextTick()
+
+    const recentButtons = wrapper.findAll('[aria-label^="Restore recent color "]')
+    expect(recentButtons).toHaveLength(6)
   })
 })

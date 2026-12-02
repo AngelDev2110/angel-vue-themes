@@ -92,7 +92,7 @@ withDefaults(defineProps<{ variant?: AppButtonVariant }>(), {
 
 .app-button--ghost {
   background-color: transparent;
-  border-color: var(--border-default);
+  border-color: var(--border-control);
   color: var(--color-text);
   box-shadow: none;
 }

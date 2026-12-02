@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, nextTick } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
 import {
@@ -78,10 +78,16 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
 
   store.setFineTuneAdjustment(specimen.index, { ...current, [axis]: targetValue - base[axis] })
 }
+
+async function onResetRole(index: number) {
+  store.resetFineTuneAdjustment(index)
+  await nextTick()
+  document.getElementById(`fine-tune-${index}-l`)?.focus()
+}
 </script>
 
 <template>
-  <ul class="fine-tuner">
+  <ul class="fine-tuner" role="list">
     <li v-for="specimen in specimens" :key="specimen.index" class="fine-tuner__row">
       <fieldset class="fine-tuner__fieldset">
         <legend class="visually-hidden">{{ specimen.roleLabel }} OKLCH adjustments</legend>
@@ -99,7 +105,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
             variant="ghost"
             class="fine-tuner__reset"
             :aria-label="`Reset ${specimen.roleLabel}`"
-            @click="store.resetFineTuneAdjustment(specimen.index)"
+            @click="onResetRole(specimen.index)"
           >
             <RotateCcw class="fine-tuner__reset-icon" aria-hidden="true" />
             Reset
@@ -117,6 +123,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
               type="range"
               class="fine-tuner__range"
               :aria-label="`${specimen.roleLabel} Lightness`"
+              :aria-valuetext="`${Math.round(specimen.l * 100)}% lightness`"
               :min="MIN_LIGHTNESS"
               :max="MAX_LIGHTNESS"
               :step="LIGHTNESS_STEP"
@@ -139,6 +146,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
               type="range"
               class="fine-tuner__range"
               :aria-label="`${specimen.roleLabel} Chroma`"
+              :aria-valuetext="`${specimen.c.toFixed(2)} chroma`"
               :min="MIN_CHROMA"
               :max="MAX_CHROMA"
               :step="CHROMA_STEP"
@@ -161,6 +169,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
               type="range"
               class="fine-tuner__range"
               :aria-label="`${specimen.roleLabel} Hue`"
+              :aria-valuetext="`${Math.round(specimen.h)} degrees`"
               :min="MIN_HUE"
               :max="MAX_HUE"
               :step="HUE_STEP"
@@ -219,6 +228,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
   flex-shrink: 0;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border-default);
+  forced-color-adjust: none;
 }
 
 .fine-tuner__role {
@@ -286,6 +296,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
   margin: 0;
   background: transparent;
   cursor: pointer;
+  forced-color-adjust: none;
 }
 
 .fine-tuner__range::-webkit-slider-runnable-track {
@@ -332,6 +343,23 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
   height: 0.5rem;
   border-radius: var(--radius-pill);
   background: var(--slider-track);
-  border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-text) 14%, transparent);
+}
+
+@media (pointer: coarse) {
+  .fine-tuner__range {
+    height: 2.25rem;
+  }
+
+  .fine-tuner__range::-webkit-slider-thumb {
+    width: 1.35rem;
+    height: 1.35rem;
+    margin-top: -0.45rem;
+  }
+
+  .fine-tuner__range::-moz-range-thumb {
+    width: 1.35rem;
+    height: 1.35rem;
+  }
 }
 </style>

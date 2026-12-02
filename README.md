@@ -14,8 +14,9 @@ OKLCH is perceptually uniform: the same numeric change produces the same visual 
 ## Highlights
 
 - **Harmonies over OKLCH** — complementary, analogous, triadic, monochromatic, split-complementary — with hue rotation that stays gamut-safe via binary-search chroma clamping.
-- **Status colors, two modes** — fixed (universal green/amber/red/blue) or dynamic (rotates with the base hue, still gamut-clamped per color).
+- **Status colors, three modes** — fixed (universal green/amber/red/blue), dynamic (rotates with the base hue, gamut-clamped per color), or CVD-safe (stepped OKLCH lightness and separated hues verified across all color-blindness modes in light and dark).
 - **Accessible, not just checked** — WCAG 2.x contrast computed per role (formula, spec version, and thresholds documented in-app), keyboard-operable dropdowns, ARIA-labeled controls, two-step confirm on destructive actions.
+- **Color blindness audit & live simulator** — from-scratch linear-sRGB simulation for Protanopia, Deuteranopia (Viénot 1999), Tritanopia (Brettel 1997 two-half-plane), and Achromatopsia (Rec.709): scores brand and status pairs with CIEDE2000 (ΔE₀₀), catches WCAG contrast drops under CVD, offers one-click reversible Auto-fix, and simulates the live preview stage without altering exported tokens.
 - **Dual-theme export** — CSS variables, Sass, Tailwind `@theme`, JSON — export the current theme or light + dark together, deduplicated so only the roles that actually differ between modes get duplicated.
 - **Per-color fine-tuning** — nudge lightness, chroma, or hue on any generated color; adjustments are gamut-safe deltas, so they survive a base-color or harmony swap and round-trip through saved palettes.
 - **Dominant color from an image** — upload a photo and it becomes the base color, via a from-scratch histogram over quantized color buckets (no extraction library).

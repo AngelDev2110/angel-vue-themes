@@ -42,4 +42,21 @@ describe('App', () => {
 
     wrapper.unmount()
   })
+
+  it('includes the dedicated Vision tab with a dichromacy issue badge and switches to its tabpanel', async () => {
+    const wrapper = mount(App)
+    const tabs = wrapper.findAll('[role="tab"]')
+
+    expect(tabs).toHaveLength(6)
+
+    const visionTab = wrapper.get('#tab-vision')
+    expect(visionTab.text()).toContain('Vision')
+    const badge = visionTab.get('.inspector__badge--warn')
+    expect(badge.attributes('title')).toContain('color-vision')
+
+    await visionTab.trigger('click')
+
+    expect(visionTab.attributes('aria-selected')).toBe('true')
+    expect(wrapper.get('#tabpanel-vision').isVisible()).toBe(true)
+  })
 })

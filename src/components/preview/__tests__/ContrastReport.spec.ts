@@ -13,7 +13,10 @@ describe('ContrastReport', () => {
     const store = usePaletteStore()
     const wrapper = mount(ContrastReport)
 
-    const expectedRoleCount = Object.keys({ ...store.semanticPalette, ...store.statusPalette }).length
+    const expectedRoleCount = Object.keys({
+      ...store.semanticPalette,
+      ...store.statusPalette,
+    }).length
 
     expect(wrapper.findAll('.contrast-check')).toHaveLength(expectedRoleCount + 2)
   })
@@ -154,5 +157,33 @@ describe('ContrastReport', () => {
 
     const popover = primaryCheck.find('.contrast-check__popover')
     expect(trigger.attributes('aria-controls')).toBe(popover.attributes('id'))
+  })
+
+  it('shows simulated contrast ratios, a simulation banner, normal-vision baseline, and restores focus on reset', async () => {
+    const store = usePaletteStore()
+    const wrapper = mount(ContrastReport, { attachTo: document.body })
+
+    expect(wrapper.find('.contrast-report__sim-bar').exists()).toBe(false)
+
+    store.setVisionSimulation('protanopia')
+    await wrapper.vm.$nextTick()
+
+    const simBar = wrapper.get('.contrast-report__sim-bar')
+    expect(simBar.text()).toContain('Protanopia')
+
+    const errorCheck = findCheck(wrapper, 'Error')
+    expect(errorCheck.find('.contrast-check__level').text()).toBe('Fail')
+
+    await errorCheck.find('.contrast-check__trigger').trigger('click')
+    expect(errorCheck.find('.contrast-check__baseline').text()).toContain('Normal vision:')
+
+    await simBar.get('button').trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.visionSimulation).toBe('normal')
+    expect(wrapper.find('.contrast-report__sim-bar').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.get('.contrast-check__trigger').element)
+
+    wrapper.unmount()
   })
 })

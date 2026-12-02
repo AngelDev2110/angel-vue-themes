@@ -70,6 +70,11 @@ function moveActiveOption(delta: number) {
 }
 
 function onTriggerKeydown(event: KeyboardEvent) {
+  if (event.key === 'Tab' && isMenuOpen.value) {
+    closeMenu()
+    return
+  }
+
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     moveActiveOption(1)
@@ -88,6 +93,13 @@ function onTriggerKeydown(event: KeyboardEvent) {
     if (selected) onThemeModeChange(selected.value)
   }
 }
+
+function onDropdownFocusout(event: FocusEvent) {
+  if (!isMenuOpen.value) return
+  const nextTarget = event.relatedTarget as Node | null
+  if (nextTarget && dropdownRef.value?.contains(nextTarget)) return
+  closeMenu()
+}
 </script>
 
 <template>
@@ -102,10 +114,11 @@ function onTriggerKeydown(event: KeyboardEvent) {
       @update:model-value="onThemeModeChange"
     />
 
-    <div ref="dropdownRef" class="theme-mode-toggle__dropdown">
+    <div ref="dropdownRef" class="theme-mode-toggle__dropdown" @focusout="onDropdownFocusout">
       <AppChipButton
         variant="background"
         class="theme-mode-toggle__trigger"
+        role="combobox"
         aria-haspopup="listbox"
         :aria-expanded="isMenuOpen"
         :aria-controls="isMenuOpen ? 'theme-mode-menu' : undefined"

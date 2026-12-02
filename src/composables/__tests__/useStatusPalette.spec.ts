@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { generateStatusRoles } from '../useStatusPalette'
+import { generateAccessibleStatusRoles, generateStatusRoles } from '../useStatusPalette'
 import { hexToOklch, oklchToRgb } from '../useColorMath'
+import { auditPaletteForCvd, CVD_TYPES } from '../useColorBlindness'
+import { generateOnColorRoles } from '../useOnColorRoles'
 
 const STATUS_HUE_BY_ROLE = { success: 145, warning: 65, error: 25, info: 250 } as const
 const STATUS_CHROMA_BY_ROLE = { success: 0.16, warning: 0.12, error: 0.15, info: 0.13 } as const
@@ -106,5 +108,27 @@ describe('generateStatusRoles', () => {
         expect(b).toBeLessThanOrEqual(RGB_CHANNEL_RANGE.max)
       })
     })
+  })
+})
+
+describe('generateAccessibleStatusRoles', () => {
+  it('produces four distinguishable, WCAG AA-passing status roles across every CVD mode in light and dark themes', () => {
+    for (const mode of ['light', 'dark'] as const) {
+      const roles = generateAccessibleStatusRoles(mode)
+      const onRoles = generateOnColorRoles(roles)
+      const entries = Object.entries(roles).map(([key, hex]) => ({ key, label: key, hex }))
+      const pairs = entries.map((entry) => ({
+        label: entry.label,
+        foreground: onRoles[`on-${entry.key}`]!,
+        background: entry.hex,
+        isRoleCheck: true,
+      }))
+
+      for (const cvdType of CVD_TYPES) {
+        const audit = auditPaletteForCvd(cvdType, [], entries, pairs)
+        expect(audit.statusConflicts).toHaveLength(0)
+        expect(audit.failingContrastChecks).toHaveLength(0)
+      }
+    }
   })
 })
