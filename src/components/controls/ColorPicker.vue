@@ -1,7 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { Shuffle } from '@lucide/vue'
-import { usePaletteStore, type StatusHueMode } from '../../stores/paletteStore'
+import {
+  MAX_HISTORY_LENGTH,
+  usePaletteStore,
+  type StatusHueMode,
+} from '../../stores/paletteStore'
 import { HARMONY_TYPES, type HarmonyType } from '../../composables/useHarmonyGenerator'
 import { hexToOklch, normalizeHexColor } from '../../composables/useColorMath'
 import { getNextRovingIndex } from '../../helpers/keyboard'
@@ -26,28 +30,55 @@ const STARTER_SEEDS: readonly StarterSeed[] = [
 const STATUS_HUE_MODE_OPTIONS: { value: StatusHueMode; label: string }[] = [
   { value: 'fixed', label: 'fixed' },
   { value: 'dynamic', label: 'dynamic' },
+  { value: 'accessible', label: 'CVD-safe' },
 ]
 
-const MAX_VISIBLE_HISTORY = 6
+const STATUS_HUE_MODE_HINT: Record<StatusHueMode, string> = {
+  fixed: 'Standard semantic anchors',
+  dynamic: 'Rotated with base hue',
+  accessible: 'Stepped lightness & hues for color blindness',
+}
 
 const store = usePaletteStore()
 const hexDraft = ref(store.baseColor)
 const isHexInvalid = ref(false)
+const hexFeedback = ref('')
+const pickerStartColor = ref<string | null>(null)
 const harmonyButtonRefs = ref<HTMLButtonElement[]>([])
+
+const HEX_ALLOWED_CHARS = /^#?[0-9a-f]*$/i
 
 watch(
   () => store.baseColor,
   (nextHex) => {
     hexDraft.value = nextHex
     isHexInvalid.value = false
+    hexFeedback.value = ''
   },
 )
 
 const oklch = computed(() => hexToOklch(store.baseColor))
-const recentColors = computed(() => store.history.slice(0, MAX_VISIBLE_HISTORY))
+const recentColors = computed(() => store.history.slice(0, MAX_HISTORY_LENGTH))
 
-function onBaseColorChange(event: Event) {
-  store.setBaseColor((event.target as HTMLInputElement).value)
+function onBaseColorInput(event: Event) {
+  if (pickerStartColor.value === null) {
+    pickerStartColor.value = store.baseColor
+  }
+  store.setBaseColor((event.target as HTMLInputElement).value, { recordHistory: false })
+}
+
+function onBaseColorCommit(event: Event) {
+  const nextHex = (event.target as HTMLInputElement).value
+  const origin = pickerStartColor.value
+  pickerStartColor.value = null
+
+  if (origin !== null) {
+    store.setBaseColor(nextHex, { recordHistory: false })
+    store.recordBaseColorHistory(origin)
+    return
+  }
+
+  store.setBaseColor(nextHex)
 }
 
 function onHexInput(event: Event) {
@@ -57,8 +88,14 @@ function onHexInput(event: Event) {
 
   if (normalized) {
     isHexInvalid.value = false
+    hexFeedback.value = ''
     store.setBaseColor(normalized)
+    return
   }
+
+  const trimmed = value.trim()
+  isHexInvalid.value = trimmed.length > 0 && (!HEX_ALLOWED_CHARS.test(trimmed) || trimmed.replace(/^#/, '').length >= 6)
+  hexFeedback.value = ''
 }
 
 function onHexCommit() {
@@ -66,6 +103,7 @@ function onHexCommit() {
 
   if (normalized) {
     isHexInvalid.value = false
+    hexFeedback.value = ''
     hexDraft.value = normalized
     store.setBaseColor(normalized)
     return
@@ -73,6 +111,7 @@ function onHexCommit() {
 
   isHexInvalid.value = false
   hexDraft.value = store.baseColor
+  hexFeedback.value = `Invalid hex color — reverted to ${store.baseColor}.`
 }
 
 function onHarmonyTypeChange(type: HarmonyType) {
@@ -118,7 +157,8 @@ function onStatusHueModeChange(value: string) {
             :value="store.baseColor"
             aria-label="Pick base color"
             class="color-picker__swatch"
-            @input="onBaseColorChange"
+            @input="onBaseColorInput"
+            @change="onBaseColorCommit"
           />
           <input
             id="base-color-hex"
@@ -127,6 +167,8 @@ function onStatusHueModeChange(value: string) {
             maxlength="7"
             spellcheck="false"
             autocomplete="off"
+            :aria-invalid="isHexInvalid ? 'true' : undefined"
+            :aria-describedby="hexFeedback ? 'base-color-hex-feedback' : undefined"
             class="color-picker__hex-input"
             @input="onHexInput"
             @blur="onHexCommit"
@@ -145,6 +187,15 @@ function onStatusHueModeChange(value: string) {
 
         <ImageColorExtractor />
       </div>
+
+      <p
+        v-if="hexFeedback"
+        id="base-color-hex-feedback"
+        class="color-picker__feedback"
+        role="status"
+      >
+        {{ hexFeedback }}
+      </p>
 
       <div class="color-picker__seeds">
         <div class="color-picker__seed-group">
@@ -319,9 +370,7 @@ function onStatusHueModeChange(value: string) {
       <div class="color-picker__inline-meta">
         <span id="status-hue-mode" class="color-picker__label">Status hues</span>
         <span class="color-picker__hint">
-          {{
-            store.statusHueMode === 'fixed' ? 'Standard semantic anchors' : 'Rotated with base hue'
-          }}
+          {{ STATUS_HUE_MODE_HINT[store.statusHueMode] }}
         </span>
       </div>
       <AppSegmentedControl
@@ -402,16 +451,28 @@ function onStatusHueModeChange(value: string) {
   height: var(--control-height-sm);
   padding: 0 0.55rem 0 0.25rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-default);
+  border: 1px solid var(--border-control);
   background-color: var(--color-surface);
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
 }
 
-.color-picker__hex-control:focus-within {
-  border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px color-mix(in oklch, var(--color-primary) 20%, transparent);
+.color-picker__hex-control:has(.color-picker__hex-input:focus-visible) {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-color: var(--focus-ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--focus-ring) 18%, transparent);
+}
+
+.color-picker__hex-control--invalid {
+  border-color: var(--color-error);
+}
+
+.color-picker__feedback {
+  margin: 0;
+  font-size: 0.74rem;
+  color: color-mix(in oklab, var(--color-error) var(--status-text-weight), var(--color-text));
 }
 
 .color-picker__swatch {
@@ -473,32 +534,48 @@ function onStatusHueModeChange(value: string) {
 
 .color-picker__seed-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.45rem;
+  gap: 0.35rem 0.45rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .color-picker__micro-label {
   font-size: 0.7rem;
   font-weight: 500;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 .color-picker__seed-list {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .color-picker__seed {
   width: 1.5rem;
   height: 1.5rem;
+  flex-shrink: 0;
   padding: 0;
   border-radius: var(--radius-xs);
-  border: 1px solid color-mix(in oklch, var(--color-text) 18%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-text) 18%, transparent);
   cursor: pointer;
+  forced-color-adjust: none;
   transition:
     transform 0.12s ease,
     box-shadow 0.12s ease;
+}
+
+@media (pointer: coarse) {
+  .color-picker__seed {
+    width: 2rem;
+    height: 2rem;
+  }
 }
 
 .color-picker__seed:hover {
@@ -524,7 +601,7 @@ function onStatusHueModeChange(value: string) {
   min-height: 2.15rem;
   padding: 0.35rem 0.6rem;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--border-subtle);
+  border: 1px solid var(--border-control);
   background-color: var(--color-surface);
   color: var(--text-secondary);
   font-family: var(--font-sans);
