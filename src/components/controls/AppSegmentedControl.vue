@@ -1,25 +1,43 @@
 <script setup lang="ts">
-import type { Component } from 'vue'
+import { ref, type Component } from 'vue'
+import { getNextRovingIndex } from '../../helpers/keyboard'
 
-defineProps<{
+const props = defineProps<{
   options: { value: string; label: string; icon?: Component }[]
   modelValue: string
 }>()
 
-defineEmits<{ 'update:modelValue': [value: string] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: string] }>()
+
+const optionRefs = ref<HTMLButtonElement[]>([])
+
+function onOptionKeydown(event: KeyboardEvent, currentIndex: number) {
+  const nextIndex = getNextRovingIndex(event.key, currentIndex, props.options.length)
+  if (nextIndex === null) return
+
+  event.preventDefault()
+  const nextOption = props.options[nextIndex]
+  if (!nextOption) return
+
+  emit('update:modelValue', nextOption.value)
+  optionRefs.value[nextIndex]?.focus()
+}
 </script>
 
 <template>
   <div class="app-segmented-control" role="radiogroup">
     <button
-      v-for="option in options"
+      v-for="(option, index) in options"
       :key="option.value"
+      ref="optionRefs"
       type="button"
       role="radio"
       :aria-checked="option.value === modelValue"
+      :tabindex="option.value === modelValue ? 0 : -1"
       class="app-segmented-control__option"
       :class="{ 'app-segmented-control__option--active': option.value === modelValue }"
-      @click="$emit('update:modelValue', option.value)"
+      @click="emit('update:modelValue', option.value)"
+      @keydown="onOptionKeydown($event, index)"
     >
       <component
         :is="option.icon"

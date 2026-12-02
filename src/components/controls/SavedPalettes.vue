@@ -58,7 +58,7 @@ function onDeleteClick(id: string) {
 <template>
   <div class="saved-palettes">
     <div class="saved-palettes__header">
-      <span class="saved-palettes__label">Saved palettes</span>
+      <h2 class="saved-palettes__label">Saved palettes</h2>
       <AppChipButton
         class="saved-palettes__save"
         :disabled="store.isCurrentPaletteSaved"
@@ -79,13 +79,9 @@ function onDeleteClick(id: string) {
 
     <ul v-else ref="listRef" class="saved-palettes__list">
       <li v-for="saved in savedPalettePreviews" :key="saved.id" class="saved-palette">
-        <button
-          type="button"
-          class="saved-palette__load"
-          :aria-label="`Load palette saved ${saved.savedAtLabel}`"
-          @click="onLoad(saved.id)"
-        >
-          <span class="saved-palette__swatches">
+        <button type="button" class="saved-palette__load" @click="onLoad(saved.id)">
+          <span class="visually-hidden">Load palette: </span>
+          <span class="saved-palette__swatches" aria-hidden="true">
             <span
               v-for="(hex, index) in saved.swatches"
               :key="index"
@@ -108,7 +104,7 @@ function onDeleteClick(id: string) {
           :class="{ 'saved-palette__delete--confirm': pendingDeleteId === saved.id }"
           :aria-label="
             pendingDeleteId === saved.id
-              ? `Click again to permanently delete the palette saved ${saved.savedAtLabel}`
+              ? `Delete? Confirm permanent removal of palette saved ${saved.savedAtLabel}`
               : `Delete palette saved ${saved.savedAtLabel}`
           "
           @click="onDeleteClick(saved.id)"
@@ -140,6 +136,7 @@ function onDeleteClick(id: string) {
 }
 
 .saved-palettes__label {
+  margin: 0;
   font-family: var(--font-sans);
   font-size: 0.78rem;
   font-weight: 600;

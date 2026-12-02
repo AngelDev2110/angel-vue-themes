@@ -4,6 +4,7 @@ import { Shuffle } from '@lucide/vue'
 import { usePaletteStore, type StatusHueMode } from '../../stores/paletteStore'
 import { HARMONY_TYPES, type HarmonyType } from '../../composables/useHarmonyGenerator'
 import { hexToOklch, normalizeHexColor } from '../../composables/useColorMath'
+import { getNextRovingIndex } from '../../helpers/keyboard'
 import AppSegmentedControl from './AppSegmentedControl.vue'
 import AppChipButton from './AppChipButton.vue'
 import ImageColorExtractor from './ImageColorExtractor.vue'
@@ -32,6 +33,7 @@ const MAX_VISIBLE_HISTORY = 6
 const store = usePaletteStore()
 const hexDraft = ref(store.baseColor)
 const isHexInvalid = ref(false)
+const harmonyButtonRefs = ref<HTMLButtonElement[]>([])
 
 watch(
   () => store.baseColor,
@@ -77,6 +79,18 @@ function onHarmonyTypeChange(type: HarmonyType) {
   store.setHarmonyType(type)
 }
 
+function onHarmonyKeydown(event: KeyboardEvent, currentIndex: number) {
+  const nextIndex = getNextRovingIndex(event.key, currentIndex, HARMONY_TYPES.length)
+  if (nextIndex === null) return
+
+  event.preventDefault()
+  const nextType = HARMONY_TYPES[nextIndex]
+  if (!nextType) return
+
+  store.setHarmonyType(nextType)
+  harmonyButtonRefs.value[nextIndex]?.focus()
+}
+
 function onStatusHueModeChange(value: string) {
   store.setStatusHueMode(value as StatusHueMode)
 }
@@ -113,7 +127,6 @@ function onStatusHueModeChange(value: string) {
             maxlength="7"
             spellcheck="false"
             autocomplete="off"
-            aria-label="Base color hex value"
             class="color-picker__hex-input"
             @input="onHexInput"
             @blur="onHexCommit"
@@ -173,14 +186,17 @@ function onStatusHueModeChange(value: string) {
       <span id="harmony-type" class="color-picker__label">Harmony</span>
       <div class="harmony-grid" role="radiogroup" aria-labelledby="harmony-type">
         <button
-          v-for="type in HARMONY_TYPES"
+          v-for="(type, index) in HARMONY_TYPES"
           :key="type"
+          ref="harmonyButtonRefs"
           type="button"
           role="radio"
           :aria-checked="store.harmonyType === type"
+          :tabindex="store.harmonyType === type ? 0 : -1"
           class="harmony-tile"
           :class="{ 'harmony-tile--active': store.harmonyType === type }"
           @click="onHarmonyTypeChange(type)"
+          @keydown="onHarmonyKeydown($event, index)"
         >
           <svg viewBox="0 0 18 18" class="harmony-tile__glyph" fill="none" aria-hidden="true">
             <template v-if="type === 'complementary'">
@@ -426,6 +442,8 @@ function onStatusHueModeChange(value: string) {
 
 .color-picker__hex-input {
   width: 5.25rem;
+  height: 100%;
+  min-height: 1.5rem;
   border: none;
   background: transparent;
   color: var(--color-text);
@@ -472,8 +490,8 @@ function onStatusHueModeChange(value: string) {
 }
 
 .color-picker__seed {
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.5rem;
+  height: 1.5rem;
   padding: 0;
   border-radius: var(--radius-xs);
   border: 1px solid color-mix(in oklch, var(--color-text) 18%, transparent);

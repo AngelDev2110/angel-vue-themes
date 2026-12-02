@@ -151,8 +151,10 @@ const {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.45rem;
-  height: 1.45rem;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  width: 1.55rem;
+  height: 1.55rem;
   padding: 0;
   border: none;
   border-radius: var(--radius-xs);

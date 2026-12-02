@@ -83,82 +83,97 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
 <template>
   <ul class="fine-tuner">
     <li v-for="specimen in specimens" :key="specimen.index" class="fine-tuner__row">
-      <div class="fine-tuner__header">
-        <span class="fine-tuner__swatch" :style="{ backgroundColor: specimen.hex }" />
-        <span class="fine-tuner__role">{{ specimen.roleLabel }}</span>
-        <span class="fine-tuner__hex">{{ specimen.hex }}</span>
-        <AppChipButton
-          v-if="specimen.adjusted"
-          variant="ghost"
-          class="fine-tuner__reset"
-          @click="store.resetFineTuneAdjustment(specimen.index)"
-        >
-          <RotateCcw class="fine-tuner__reset-icon" aria-hidden="true" />
-          Reset
-        </AppChipButton>
-      </div>
+      <fieldset class="fine-tuner__fieldset">
+        <legend class="visually-hidden">{{ specimen.roleLabel }} OKLCH adjustments</legend>
 
-      <div class="fine-tuner__sliders">
-        <label class="fine-tuner__slider">
-          <span class="fine-tuner__slider-meta">
-            <span class="fine-tuner__slider-name">Lightness</span>
-            <span class="fine-tuner__slider-value">{{ specimen.l.toFixed(2) }}</span>
-          </span>
-          <input
-            type="range"
-            class="fine-tuner__range"
-            :min="MIN_LIGHTNESS"
-            :max="MAX_LIGHTNESS"
-            :step="LIGHTNESS_STEP"
-            :value="specimen.l"
-            :style="{
-              '--slider-track': specimen.lightnessTrack,
-              '--slider-thumb': specimen.hex,
-            }"
-            @input="onSliderInput(specimen, 'l', $event)"
+        <div class="fine-tuner__header">
+          <span
+            class="fine-tuner__swatch"
+            :style="{ backgroundColor: specimen.hex }"
+            aria-hidden="true"
           />
-        </label>
+          <span class="fine-tuner__role">{{ specimen.roleLabel }}</span>
+          <span class="fine-tuner__hex">{{ specimen.hex }}</span>
+          <AppChipButton
+            v-if="specimen.adjusted"
+            variant="ghost"
+            class="fine-tuner__reset"
+            :aria-label="`Reset ${specimen.roleLabel}`"
+            @click="store.resetFineTuneAdjustment(specimen.index)"
+          >
+            <RotateCcw class="fine-tuner__reset-icon" aria-hidden="true" />
+            Reset
+          </AppChipButton>
+        </div>
 
-        <label class="fine-tuner__slider">
-          <span class="fine-tuner__slider-meta">
-            <span class="fine-tuner__slider-name">Chroma</span>
-            <span class="fine-tuner__slider-value">{{ specimen.c.toFixed(2) }}</span>
-          </span>
-          <input
-            type="range"
-            class="fine-tuner__range"
-            :min="MIN_CHROMA"
-            :max="MAX_CHROMA"
-            :step="CHROMA_STEP"
-            :value="specimen.c"
-            :style="{
-              '--slider-track': specimen.chromaTrack,
-              '--slider-thumb': specimen.hex,
-            }"
-            @input="onSliderInput(specimen, 'c', $event)"
-          />
-        </label>
+        <div class="fine-tuner__sliders">
+          <div class="fine-tuner__slider">
+            <label :for="`fine-tune-${specimen.index}-l`" class="fine-tuner__slider-meta">
+              <span class="fine-tuner__slider-name">Lightness</span>
+              <span class="fine-tuner__slider-value">{{ specimen.l.toFixed(2) }}</span>
+            </label>
+            <input
+              :id="`fine-tune-${specimen.index}-l`"
+              type="range"
+              class="fine-tuner__range"
+              :aria-label="`${specimen.roleLabel} Lightness`"
+              :min="MIN_LIGHTNESS"
+              :max="MAX_LIGHTNESS"
+              :step="LIGHTNESS_STEP"
+              :value="specimen.l"
+              :style="{
+                '--slider-track': specimen.lightnessTrack,
+                '--slider-thumb': specimen.hex,
+              }"
+              @input="onSliderInput(specimen, 'l', $event)"
+            />
+          </div>
 
-        <label class="fine-tuner__slider">
-          <span class="fine-tuner__slider-meta">
-            <span class="fine-tuner__slider-name">Hue</span>
-            <span class="fine-tuner__slider-value">{{ Math.round(specimen.h) }}&deg;</span>
-          </span>
-          <input
-            type="range"
-            class="fine-tuner__range"
-            :min="MIN_HUE"
-            :max="MAX_HUE"
-            :step="HUE_STEP"
-            :value="specimen.h"
-            :style="{
-              '--slider-track': specimen.hueTrack,
-              '--slider-thumb': specimen.hex,
-            }"
-            @input="onSliderInput(specimen, 'h', $event)"
-          />
-        </label>
-      </div>
+          <div class="fine-tuner__slider">
+            <label :for="`fine-tune-${specimen.index}-c`" class="fine-tuner__slider-meta">
+              <span class="fine-tuner__slider-name">Chroma</span>
+              <span class="fine-tuner__slider-value">{{ specimen.c.toFixed(2) }}</span>
+            </label>
+            <input
+              :id="`fine-tune-${specimen.index}-c`"
+              type="range"
+              class="fine-tuner__range"
+              :aria-label="`${specimen.roleLabel} Chroma`"
+              :min="MIN_CHROMA"
+              :max="MAX_CHROMA"
+              :step="CHROMA_STEP"
+              :value="specimen.c"
+              :style="{
+                '--slider-track': specimen.chromaTrack,
+                '--slider-thumb': specimen.hex,
+              }"
+              @input="onSliderInput(specimen, 'c', $event)"
+            />
+          </div>
+
+          <div class="fine-tuner__slider">
+            <label :for="`fine-tune-${specimen.index}-h`" class="fine-tuner__slider-meta">
+              <span class="fine-tuner__slider-name">Hue</span>
+              <span class="fine-tuner__slider-value">{{ Math.round(specimen.h) }}&deg;</span>
+            </label>
+            <input
+              :id="`fine-tune-${specimen.index}-h`"
+              type="range"
+              class="fine-tuner__range"
+              :aria-label="`${specimen.roleLabel} Hue`"
+              :min="MIN_HUE"
+              :max="MAX_HUE"
+              :step="HUE_STEP"
+              :value="specimen.h"
+              :style="{
+                '--slider-track': specimen.hueTrack,
+                '--slider-thumb': specimen.hex,
+              }"
+              @input="onSliderInput(specimen, 'h', $event)"
+            />
+          </div>
+        </div>
+      </fieldset>
     </li>
   </ul>
 </template>
@@ -174,14 +189,21 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
 }
 
 .fine-tuner__row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
   padding: 0.75rem 0.85rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-card);
+}
+
+.fine-tuner__fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
 }
 
 .fine-tuner__header {
@@ -260,12 +282,17 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
   -webkit-appearance: none;
   appearance: none;
   width: 100%;
+  height: 1.5rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fine-tuner__range::-webkit-slider-runnable-track {
   height: 0.5rem;
-  margin: 0.15rem 0;
   border-radius: var(--radius-pill);
   background: var(--slider-track);
   border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
-  cursor: pointer;
 }
 
 .fine-tuner__range::-webkit-slider-thumb {
@@ -273,6 +300,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
   appearance: none;
   width: 0.95rem;
   height: 0.95rem;
+  margin-top: -0.26rem;
   border-radius: var(--radius-pill);
   background-color: var(--slider-thumb);
   border: 2px solid #ffffff;
@@ -303,6 +331,7 @@ function onSliderInput(specimen: Specimen, axis: keyof OklchAdjustment, event: E
 .fine-tuner__range::-moz-range-track {
   height: 0.5rem;
   border-radius: var(--radius-pill);
-  background: transparent;
+  background: var(--slider-track);
+  border: 1px solid color-mix(in oklch, var(--color-text) 14%, transparent);
 }
 </style>

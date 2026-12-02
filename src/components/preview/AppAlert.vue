@@ -4,8 +4,9 @@ import { CircleCheck, TriangleAlert, CircleX, Info, type LucideIcon } from '@luc
 
 export type AppAlertVariant = 'success' | 'warning' | 'error' | 'info'
 
-const props = withDefaults(defineProps<{ variant?: AppAlertVariant }>(), {
+const props = withDefaults(defineProps<{ variant?: AppAlertVariant; live?: boolean }>(), {
   variant: 'info',
+  live: true,
 })
 
 const ICON_BY_VARIANT: Record<AppAlertVariant, LucideIcon> = {
@@ -19,7 +20,7 @@ const icon = computed(() => ICON_BY_VARIANT[props.variant])
 </script>
 
 <template>
-  <div class="app-alert" :class="`app-alert--${variant}`" role="alert">
+  <div class="app-alert" :class="`app-alert--${variant}`" :role="live ? 'alert' : undefined">
     <component :is="icon" class="app-alert__icon" aria-hidden="true" />
 
     <div class="app-alert__body">

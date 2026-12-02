@@ -1,20 +1,26 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, defineAsyncComponent, ref } from 'vue'
 import { Globe, RotateCcw } from '@lucide/vue'
 import ColorPicker from './components/controls/ColorPicker.vue'
 import ThemeModeToggle from './components/controls/ThemeModeToggle.vue'
-import SavedPalettes from './components/controls/SavedPalettes.vue'
-import PaletteFineTuner from './components/controls/PaletteFineTuner.vue'
 import AppChipButton from './components/controls/AppChipButton.vue'
-import ExportPanel from './components/export/ExportPanel.vue'
 import PaletteSwatches from './components/preview/PaletteSwatches.vue'
 import AppNavbar from './components/preview/AppNavbar.vue'
-import ContrastReport from './components/preview/ContrastReport.vue'
 import AppFooter from './components/preview/AppFooter.vue'
 import AppHueWheel from './components/preview/AppHueWheel.vue'
 import LivePreviewStage from './components/preview/LivePreviewStage.vue'
 import { useThemeInjector } from './composables/useThemeInjector'
+import { getNextRovingIndex } from './helpers/keyboard'
 import { usePaletteStore } from './stores/paletteStore'
+
+const PaletteFineTuner = defineAsyncComponent(
+  () => import('./components/controls/PaletteFineTuner.vue'),
+)
+const ContrastReport = defineAsyncComponent(
+  () => import('./components/preview/ContrastReport.vue'),
+)
+const SavedPalettes = defineAsyncComponent(() => import('./components/controls/SavedPalettes.vue'))
+const ExportPanel = defineAsyncComponent(() => import('./components/export/ExportPanel.vue'))
 
 type InspectorTab = 'palette' | 'tune' | 'contrast' | 'saved' | 'export'
 
@@ -33,6 +39,8 @@ const INSPECTOR_TABS: readonly InspectorTabItem[] = [
 
 const store = usePaletteStore()
 const activeTab = ref<InspectorTab>('palette')
+const mountedTabs = ref<Set<InspectorTab>>(new Set(['palette']))
+const tabButtonRefs = ref<HTMLButtonElement[]>([])
 
 const wheelColors = computed(() =>
   store.palette.map((hex, index) => ({ label: String(index), hex })),
@@ -44,14 +52,23 @@ const failingContrastCount = computed(
   () => store.contrastChecks.filter((check) => check.level === 'Fail').length,
 )
 
+function selectTab(tabId: InspectorTab) {
+  activeTab.value = tabId
+  if (!mountedTabs.value.has(tabId)) {
+    mountedTabs.value = new Set([...mountedTabs.value, tabId])
+  }
+}
+
 function onTabKeydown(event: KeyboardEvent, currentIndex: number) {
-  if (event.key !== 'ArrowRight' && event.key !== 'ArrowLeft') return
+  const nextIndex = getNextRovingIndex(event.key, currentIndex, INSPECTOR_TABS.length, 'horizontal')
+  if (nextIndex === null) return
 
   event.preventDefault()
-  const delta = event.key === 'ArrowRight' ? 1 : -1
-  const nextIndex = (currentIndex + delta + INSPECTOR_TABS.length) % INSPECTOR_TABS.length
   const nextTab = INSPECTOR_TABS[nextIndex]
-  if (nextTab) activeTab.value = nextTab.id
+  if (!nextTab) return
+
+  selectTab(nextTab.id)
+  tabButtonRefs.value[nextIndex]?.focus()
 }
 
 useThemeInjector()
@@ -59,18 +76,20 @@ useThemeInjector()
 
 <template>
   <div class="app-shell">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
     <AppNavbar>
       <template #brand>
-        <h1 class="brand-title">Angel Front Themes</h1>
+        <span class="brand-title">Angel Front Themes</span>
       </template>
       <ThemeModeToggle />
     </AppNavbar>
 
-    <main class="main">
+    <main id="main-content" class="main" tabindex="-1">
       <div class="workspace">
         <section class="inspector" aria-label="Theme inspector">
           <div class="inspector__intro">
-            <p class="inspector__eyebrow">OKLCH Theme Studio</p>
+            <h1 class="inspector__eyebrow">OKLCH Theme Studio</h1>
             <p class="inspector__description">
               Choose a base color and harmony. Accents, tinted neutrals, status roles, and contrast
               checks update in real time.
@@ -87,6 +106,7 @@ useThemeInjector()
                 v-for="(tab, index) in INSPECTOR_TABS"
                 :id="`tab-${tab.id}`"
                 :key="tab.id"
+                ref="tabButtonRefs"
                 type="button"
                 role="tab"
                 :aria-selected="activeTab === tab.id"
@@ -94,7 +114,7 @@ useThemeInjector()
                 :tabindex="activeTab === tab.id ? 0 : -1"
                 class="inspector__tab"
                 :class="{ 'inspector__tab--active': activeTab === tab.id }"
-                @click="activeTab = tab.id"
+                @click="selectTab(tab.id)"
                 @keydown="onTabKeydown($event, index)"
               >
                 <span>{{ tab.label }}</span>
@@ -125,7 +145,7 @@ useThemeInjector()
             >
               <div class="palette-overview">
                 <div class="palette-overview__wheel">
-                  <p class="section-heading">Hue geometry</p>
+                  <h2 class="section-heading">Hue geometry</h2>
                   <AppHueWheel :colors="wheelColors" />
                   <p class="section-caption">
                     Plotted on the perceptual OKLCH hue circle. Ring marks the base color.
@@ -133,7 +153,7 @@ useThemeInjector()
                 </div>
 
                 <div class="palette-overview__swatches">
-                  <p class="section-heading">Generated roles</p>
+                  <h2 class="section-heading">Generated roles</h2>
                   <PaletteSwatches />
                 </div>
               </div>
@@ -148,7 +168,7 @@ useThemeInjector()
             >
               <div class="section-header">
                 <div>
-                  <p class="section-heading">Per-role fine-tuning</p>
+                  <h2 class="section-heading">Per-role fine-tuning</h2>
                   <p class="section-caption">
                     Gamut-safe OKLCH deltas persist per slot when swapping base colors or harmonies.
                   </p>
@@ -162,7 +182,7 @@ useThemeInjector()
                   Reset all
                 </AppChipButton>
               </div>
-              <PaletteFineTuner />
+              <PaletteFineTuner v-if="mountedTabs.has('tune')" />
             </div>
 
             <div
@@ -174,13 +194,13 @@ useThemeInjector()
             >
               <div class="section-header">
                 <div>
-                  <p class="section-heading">WCAG 2.x contrast</p>
+                  <h2 class="section-heading">WCAG 2.x contrast</h2>
                   <p class="section-caption">
                     Select any role chip to inspect the exact foreground and background hex pair.
                   </p>
                 </div>
               </div>
-              <ContrastReport />
+              <ContrastReport v-if="mountedTabs.has('contrast')" />
             </div>
 
             <div
@@ -190,7 +210,7 @@ useThemeInjector()
               aria-labelledby="tab-saved"
               class="inspector__tabpanel"
             >
-              <SavedPalettes />
+              <SavedPalettes v-if="mountedTabs.has('saved')" />
             </div>
 
             <div
@@ -200,7 +220,7 @@ useThemeInjector()
               aria-labelledby="tab-export"
               class="inspector__tabpanel"
             >
-              <ExportPanel />
+              <ExportPanel v-if="mountedTabs.has('export')" />
             </div>
           </div>
         </section>
@@ -226,7 +246,7 @@ useThemeInjector()
           rel="noopener noreferrer"
         >
           <Globe class="app-footer__link-icon" aria-hidden="true" />
-          Portfolio
+          Portfolio<span class="visually-hidden"> (opens in a new tab)</span>
         </a>
         <a
           class="app-footer__link"
@@ -244,7 +264,7 @@ useThemeInjector()
               d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"
             />
           </svg>
-          GitHub
+          GitHub<span class="visually-hidden"> (opens in a new tab)</span>
         </a>
         <a
           class="app-footer__link"
@@ -262,7 +282,7 @@ useThemeInjector()
               d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"
             />
           </svg>
-          LinkedIn
+          LinkedIn<span class="visually-hidden"> (opens in a new tab)</span>
         </a>
       </div>
     </AppFooter>
@@ -285,6 +305,10 @@ useThemeInjector()
 
 .main {
   flex: 1;
+}
+
+.main:focus {
+  outline: none;
 }
 
 .workspace {
@@ -314,7 +338,7 @@ useThemeInjector()
   font-size: 0.72rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  color: var(--color-primary);
+  color: var(--accent-text);
 }
 
 .inspector__description {
@@ -493,6 +517,8 @@ useThemeInjector()
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
+  min-height: 1.5rem;
+  padding: 0.2rem 0.15rem;
   color: var(--text-secondary);
   font-weight: 500;
   text-decoration: none;
@@ -501,7 +527,7 @@ useThemeInjector()
 
 .app-footer__link:hover,
 .app-footer__link:focus-visible {
-  color: var(--color-primary);
+  color: var(--accent-text);
 }
 
 .app-footer__link-icon {

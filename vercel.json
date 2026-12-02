@@ -7,6 +7,14 @@
       "permanent": false
     }
   ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/angel-front-themes/:path*", "destination": "/:path*" },
     { "source": "/angel-front-themes", "destination": "/" }

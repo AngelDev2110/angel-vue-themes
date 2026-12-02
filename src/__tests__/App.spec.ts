@@ -30,4 +30,16 @@ describe('App', () => {
     expect(wrapper.find('.app-button--secondary').exists()).toBe(false)
     expect(wrapper.find('.app-button--tertiary').exists()).toBe(false)
   })
+
+  it('moves tab selection and DOM focus on ArrowRight keydown', async () => {
+    const wrapper = mount(App, { attachTo: document.body })
+    const tabs = wrapper.findAll('[role="tab"]')
+
+    await tabs[0]?.trigger('keydown', { key: 'ArrowRight' })
+
+    expect(tabs[1]?.attributes('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[1]?.element)
+
+    wrapper.unmount()
+  })
 })

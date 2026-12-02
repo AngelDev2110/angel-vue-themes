@@ -29,4 +29,22 @@ describe('AppSegmentedControl', () => {
 
     expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['dark'])
   })
+
+  it('uses roving tabindex and moves selection and focus with arrow keys', async () => {
+    const wrapper = mount(AppSegmentedControl, {
+      props: { options, modelValue: 'light' },
+      attachTo: document.body,
+    })
+    const buttons = wrapper.findAll('[role="radio"]')
+
+    expect(buttons[0]?.attributes('tabindex')).toBe('0')
+    expect(buttons[1]?.attributes('tabindex')).toBe('-1')
+
+    await buttons[0]?.trigger('keydown', { key: 'ArrowRight' })
+
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['dark'])
+    expect(document.activeElement).toBe(buttons[1]?.element)
+
+    wrapper.unmount()
+  })
 })

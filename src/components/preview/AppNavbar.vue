@@ -36,9 +36,9 @@
         </svg>
         <slot name="brand" />
       </div>
-      <nav class="app-navbar__actions">
+      <div class="app-navbar__actions">
         <slot />
-      </nav>
+      </div>
     </div>
   </header>
 </template>
