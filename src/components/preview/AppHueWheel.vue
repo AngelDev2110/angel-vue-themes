@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { clampChromaToGamut, hexToOklch, oklchToHex } from '../../composables/useColorMath'
+import {
+  clampChromaToGamut,
+  hexToOklch,
+  oklchToHex,
+  roundHue,
+} from '../../composables/useColorMath'
 import { polarToCartesian, type Point } from '../../helpers/math'
 
 const props = defineProps<{ colors: { label: string; hex: string }[] }>()
@@ -47,7 +52,7 @@ const points = computed(() => {
   const seenHues = new Set<number>()
 
   return props.colors.map((color, index) => {
-    const hue = Math.round(hexToOklch(color.hex).h)
+    const hue = roundHue(hexToOklch(color.hex).h)
     const stackIndex = stackCounts.get(hue) ?? 0
     stackCounts.set(hue, stackIndex + 1)
 

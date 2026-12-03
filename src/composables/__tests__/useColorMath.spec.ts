@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   normalizeHexColor,
+  roundHue,
   hexToRgb,
   rgbToHex,
   rgbToOklch,
@@ -45,6 +46,15 @@ describe('normalizeHexColor', () => {
   it('returns null for invalid hex strings', () => {
     expect(normalizeHexColor('#12345')).toBeNull()
     expect(normalizeHexColor('not-a-color')).toBeNull()
+  })
+})
+
+describe('roundHue', () => {
+  it('wraps rounded angles near 360 and negative hues into [0, 359]', () => {
+    expect(roundHue(359.7)).toBe(0)
+    expect(roundHue(360)).toBe(0)
+    expect(roundHue(-0.4)).toBe(0)
+    expect(roundHue(215.4)).toBe(215)
   })
 })
 

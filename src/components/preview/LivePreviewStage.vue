@@ -2,7 +2,7 @@
 import { computed, nextTick, ref } from 'vue'
 import { RotateCcw } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
-import { hexToOklch } from '../../composables/useColorMath'
+import { hexToOklch, roundHue } from '../../composables/useColorMath'
 import { CVD_METADATA } from '../../composables/useColorBlindness'
 import { buildPaletteVariables } from '../../composables/useThemeInjector'
 import AppSegmentedControl from '../controls/AppSegmentedControl.vue'
@@ -191,7 +191,7 @@ function onViewChange(value: string) {
           <AppCard class="metric-card">
             <span class="metric-card__label">Base OKLCH</span>
             <div class="metric-card__value-row">
-              <span class="metric-card__value">H {{ Math.round(baseOklch.h) }}&deg;</span>
+              <span class="metric-card__value">H {{ roundHue(baseOklch.h) }}&deg;</span>
               <span class="metric-card__delta">
                 L {{ baseOklch.l.toFixed(2) }} &middot; C {{ baseOklch.c.toFixed(2) }}
               </span>

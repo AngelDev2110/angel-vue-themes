@@ -26,6 +26,11 @@ export interface LinearRgb {
 
 const HEX_SHORT_PATTERN = /^[0-9a-f]{3}$/
 const HEX_FULL_PATTERN = /^[0-9a-f]{6}$/
+const HUE_CIRCLE_DEGREES = 360
+
+export function roundHue(hue: number): number {
+  return ((Math.round(hue) % HUE_CIRCLE_DEGREES) + HUE_CIRCLE_DEGREES) % HUE_CIRCLE_DEGREES
+}
 
 export function normalizeHexColor(input: string): string | null {
   const cleaned = input.trim().replace(/^#/, '').toLowerCase()
