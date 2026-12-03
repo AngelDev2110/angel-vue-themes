@@ -7,7 +7,7 @@ import {
   type StatusHueMode,
 } from '../../stores/paletteStore'
 import { HARMONY_TYPES, type HarmonyType } from '../../composables/useHarmonyGenerator'
-import { hexToOklch, normalizeHexColor } from '../../composables/useColorMath'
+import { hexToOklch, normalizeHexColor, roundHue } from '../../composables/useColorMath'
 import { getNextRovingIndex } from '../../helpers/keyboard'
 import AppSegmentedControl from './AppSegmentedControl.vue'
 import AppChipButton from './AppChipButton.vue'
@@ -47,6 +47,7 @@ const pickerStartColor = ref<string | null>(null)
 const harmonyButtonRefs = ref<HTMLButtonElement[]>([])
 
 const HEX_ALLOWED_CHARS = /^#?[0-9a-f]*$/i
+const FULL_HEX_DIGIT_COUNT = 6
 
 watch(
   () => store.baseColor,
@@ -84,7 +85,10 @@ function onBaseColorCommit(event: Event) {
 function onHexInput(event: Event) {
   const value = (event.target as HTMLInputElement).value
   hexDraft.value = value
-  const normalized = normalizeHexColor(value)
+
+  const trimmed = value.trim()
+  const digitCount = trimmed.replace(/^#/, '').length
+  const normalized = digitCount === FULL_HEX_DIGIT_COUNT ? normalizeHexColor(trimmed) : null
 
   if (normalized) {
     isHexInvalid.value = false
@@ -93,8 +97,8 @@ function onHexInput(event: Event) {
     return
   }
 
-  const trimmed = value.trim()
-  isHexInvalid.value = trimmed.length > 0 && (!HEX_ALLOWED_CHARS.test(trimmed) || trimmed.replace(/^#/, '').length >= 6)
+  isHexInvalid.value =
+    trimmed.length > 0 && (!HEX_ALLOWED_CHARS.test(trimmed) || digitCount >= FULL_HEX_DIGIT_COUNT)
   hexFeedback.value = ''
 }
 
@@ -142,7 +146,7 @@ function onStatusHueModeChange(value: string) {
         <label for="base-color-hex" class="color-picker__label">Base color</label>
         <span class="color-picker__oklch">
           L {{ oklch.l.toFixed(2) }} &middot; C {{ oklch.c.toFixed(2) }} &middot; H
-          {{ Math.round(oklch.h) }}&deg;
+          {{ roundHue(oklch.h) }}&deg;
         </span>
       </div>
 
@@ -164,7 +168,6 @@ function onStatusHueModeChange(value: string) {
             id="base-color-hex"
             type="text"
             :value="hexDraft"
-            maxlength="7"
             spellcheck="false"
             autocomplete="off"
             :aria-invalid="isHexInvalid ? 'true' : undefined"
