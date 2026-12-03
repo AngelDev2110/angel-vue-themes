@@ -876,6 +876,35 @@ function onViewChange(value: string) {
   gap: 0.45rem;
 }
 
+@media (min-width: 80rem) {
+  .stage-frame {
+    display: flex;
+    flex-direction: column;
+    max-height: 100%;
+    min-height: 0;
+  }
+
+  .stage-frame__bar {
+    position: relative;
+    z-index: 2;
+    flex-shrink: 0;
+  }
+
+  .stage-frame__sim-banner {
+    flex-shrink: 0;
+  }
+
+  .stage-frame__canvas {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-default) transparent;
+  }
+}
+
 @media (max-width: 44rem) {
   .editorial-hero {
     grid-template-columns: 1fr;

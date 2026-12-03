@@ -16,16 +16,48 @@ describe('ColorBlindnessAudit', () => {
     expect(titles).toEqual(['Protanopia', 'Deuteranopia', 'Tritanopia', 'Achromatopsia'])
   })
 
-  it('surfaces descriptive status conflicts and protanopia WCAG contrast regressions', () => {
+  it('shows conflict severity and AA drops at first glance while keeping secondary details collapsed', async () => {
     const wrapper = mount(ColorBlindnessAudit)
     const cards = wrapper.findAll('.cvd-card')
     const protanCard = cards.find((card) => card.find('.cvd-card__title').text() === 'Protanopia')
     const deutanCard = cards.find((card) => card.find('.cvd-card__title').text() === 'Deuteranopia')
 
+    expect(protanCard?.find('.cvd-card__details').exists()).toBe(false)
+    expect(protanCard?.find('.cvd-tech-note').exists()).toBe(false)
     expect(protanCard?.find('.cvd-regression-list').text()).toContain('Error text loses AA contrast')
-    expect(protanCard?.find('.cvd-regression-list').text()).toContain('below 4.5:1 AA')
+    expect(protanCard?.find('.cvd-regression-list').text()).toContain('Fail')
     expect(deutanCard?.find('.cvd-conflict-list').text()).toContain('Success')
     expect(deutanCard?.find('.cvd-conflict-list').text()).toContain('Virtually identical')
+
+    const detailsBtn = protanCard?.get('.cvd-card__details-btn')
+    expect(detailsBtn?.attributes('aria-expanded')).toBe('false')
+
+    await detailsBtn?.trigger('click')
+
+    expect(detailsBtn?.attributes('aria-expanded')).toBe('true')
+    expect(protanCard?.find('.cvd-card__details').exists()).toBe(true)
+    expect(protanCard?.find('.cvd-card__strips').exists()).toBe(true)
+    expect(protanCard?.find('.cvd-tech-note').exists()).toBe(true)
+    expect(protanCard?.find('.cvd-regression-list').text()).toContain('below 4.5:1 AA')
+  })
+
+  it('keeps advisory brand-status overlaps collapsed inside expanded card details', async () => {
+    const store = usePaletteStore()
+    store.setHarmonyType('triadic')
+    const wrapper = mount(ColorBlindnessAudit)
+
+    const cardWithOverlaps = wrapper.findAll('.cvd-card').find((card) => {
+      const title = card.find('.cvd-card__title').text()
+      const audit = store.cvdAudits.find((entry) => entry.metadata.label === title)
+      return (audit?.crossGroupOverlaps.length ?? 0) > 0
+    })
+
+    expect(cardWithOverlaps).toBeTruthy()
+    await cardWithOverlaps?.get('.cvd-card__details-btn').trigger('click')
+
+    const advisory = cardWithOverlaps?.find('.cvd-advisory')
+    expect(advisory?.exists()).toBe(true)
+    expect(advisory?.attributes('open')).toBeUndefined()
   })
 
   it('auto-fixes all four CVD modes on click, restores on Undo fix, and preserves keyboard focus', async () => {
@@ -77,15 +109,24 @@ describe('ColorBlindnessAudit', () => {
     expect(deutanButton?.attributes('aria-pressed')).toBe('false')
   })
 
-  it('emits open-tune when clicking Adjust in Tune on a card with brand conflicts', async () => {
+  it('emits open-tune when clicking Adjust in Tune on an expanded card with brand conflicts', async () => {
     const store = usePaletteStore()
     store.setHarmonyType('triadic')
     const wrapper = mount(ColorBlindnessAudit)
 
-    const tuneButton = wrapper.find('.cvd-card__tune-btn')
-    expect(tuneButton.exists()).toBe(true)
+    const cardWithBrandConflicts = wrapper.findAll('.cvd-card').find((card) => {
+      const title = card.find('.cvd-card__title').text()
+      const audit = store.cvdAudits.find((entry) => entry.metadata.label === title)
+      return (audit?.brandConflicts.length ?? 0) > 0
+    })
 
-    await tuneButton.trigger('click')
+    expect(cardWithBrandConflicts).toBeTruthy()
+    await cardWithBrandConflicts?.get('.cvd-card__details-btn').trigger('click')
+
+    const tuneButton = cardWithBrandConflicts?.find('.cvd-card__tune-btn')
+    expect(tuneButton?.exists()).toBe(true)
+
+    await tuneButton?.trigger('click')
     expect(wrapper.emitted('open-tune')).toHaveLength(1)
   })
 

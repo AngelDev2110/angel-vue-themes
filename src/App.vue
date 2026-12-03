@@ -245,8 +245,7 @@ useThemeInjector()
                 <div>
                   <h2 class="section-heading">Color vision &amp; blindness</h2>
                   <p class="section-caption">
-                    Check distinguishability across brand and status roles, inspect WCAG drops under
-                    CVD, and simulate directly on the live preview.
+                    Spot confusing color pairs, check contrast drops, and preview all 4 vision modes.
                   </p>
                 </div>
               </div>
@@ -597,18 +596,47 @@ useThemeInjector()
 }
 
 @media (min-width: 80rem) {
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  .main {
+    min-height: 0;
+    overflow: hidden;
+  }
+
   .workspace {
     display: grid;
     grid-template-columns: minmax(27rem, 33.5rem) minmax(0, 1fr);
-    align-items: start;
+    align-items: stretch;
     gap: 2rem;
+    height: 100%;
+    min-height: 0;
     max-width: 104rem;
-    padding: 1.75rem 2rem 3.5rem;
+    padding: 0 2rem;
+  }
+
+  .inspector {
+    height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-default) transparent;
+    padding-block: 1.75rem 2.75rem;
+    padding-inline: 0.25rem;
+    margin-inline: -0.25rem;
   }
 
   .stage {
-    position: sticky;
-    top: 4.5rem;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-height: 0;
+    padding-block: 1.75rem;
   }
 }
 </style>
