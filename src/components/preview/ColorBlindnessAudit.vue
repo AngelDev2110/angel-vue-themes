@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref } from 'vue'
 import {
+  ChevronDown,
   CircleCheck,
   Eye,
   Info,
@@ -15,10 +16,14 @@ import {
   ACHROMATOPSIA_CONFLICT_THRESHOLD,
   CVD_CONFLICT_THRESHOLD,
   describeContrastRegression,
+  type CvdConflict,
   type CvdType,
   type CvdTypeAudit,
+  type SimulatedContrastCheck,
 } from '../../composables/useColorBlindness'
 import AppChipButton from '../controls/AppChipButton.vue'
+
+const MAX_COLLAPSED_ISSUES = 3
 
 const emit = defineEmits<{ 'open-tune': [] }>()
 
@@ -27,6 +32,7 @@ const summaryRef = ref<HTMLElement | null>(null)
 const autoFixButtonRef = ref<HTMLButtonElement | null>(null)
 const undoButtonRef = ref<InstanceType<typeof AppChipButton> | null>(null)
 const statusAnnouncement = ref('')
+const expandedModes = ref<Set<CvdType>>(new Set())
 
 function focusEl(target: HTMLElement | null | undefined) {
   target?.focus()
@@ -68,44 +74,39 @@ const summary = computed(() => {
     (sum, audit) => sum + audit.contrastRegressions.length,
     0,
   )
+  const affectedModes = audits.filter(
+    (audit) => audit.conflicts.length > 0 || audit.contrastRegressions.length > 0,
+  ).length
   const totalIssues = store.totalCvdIssueCount
+
+  const breakdownParts: string[] = []
+  if (brandConflicts > 0) {
+    breakdownParts.push(formatCount(brandConflicts, 'brand conflict', 'brand conflicts'))
+  }
+  if (statusConflicts > 0) {
+    breakdownParts.push(formatCount(statusConflicts, 'status conflict', 'status conflicts'))
+  }
+  if (contrastRegressions > 0) {
+    breakdownParts.push(formatCount(contrastRegressions, 'contrast drop', 'contrast drops'))
+  }
 
   return {
     brandConflicts,
     statusConflicts,
     contrastRegressions,
+    affectedModes,
+    breakdownParts,
     totalIssues,
     isSafe: totalIssues === 0,
   }
 })
 
 const autoFixHint = computed(() => {
-  const statusLabels = new Set(
-    store.cvdAudits[0]?.statusSwatches.map((swatch) => swatch.label) ?? [],
-  )
-  const brandLabels = new Set(store.cvdAudits[0]?.brandSwatches.map((swatch) => swatch.label) ?? [])
-  const hasStatusFix = store.cvdAudits.some(
-    (audit) =>
-      audit.statusConflicts.length > 0 ||
-      audit.contrastRegressions.some((check) => statusLabels.has(check.label)),
-  )
-  const hasBrandFix = store.cvdAudits.some(
-    (audit) =>
-      audit.brandConflicts.length > 0 ||
-      audit.contrastRegressions.some((check) => brandLabels.has(check.label)),
-  )
-
-  const parts: string[] = []
-  if (hasStatusFix) {
-    parts.push('switches status hues to CVD-safe')
-  }
-  if (hasBrandFix) {
-    parts.push('fine-tunes brand lightness & hue separation')
+  if (summary.value.isSafe) {
+    return 'Brand and status colors stay clearly separated and readable.'
   }
 
-  return parts.length > 0
-    ? `Auto-fix ${parts.join(' and ')} across all 4 modes (reversible with Undo).`
-    : 'All brand and status roles pass Protanopia, Deuteranopia, Tritanopia, and Achromatopsia.'
+  return 'Auto-fix improves separation and contrast (reversible with Undo).'
 })
 
 function isPreviewing(type: CvdType): boolean {
@@ -119,6 +120,72 @@ function togglePreview(type: CvdType) {
   }
 
   store.setVisionSimulation(type)
+}
+
+function isExpanded(type: CvdType): boolean {
+  return expandedModes.value.has(type)
+}
+
+function toggleDetails(type: CvdType) {
+  const next = new Set(expandedModes.value)
+  if (next.has(type)) {
+    next.delete(type)
+  } else {
+    next.add(type)
+  }
+  expandedModes.value = next
+}
+
+function hasIssues(audit: CvdTypeAudit): boolean {
+  return audit.conflicts.length > 0 || audit.contrastRegressions.length > 0
+}
+
+function getVisibleIssues(audit: CvdTypeAudit): {
+  conflicts: CvdConflict[]
+  regressions: SimulatedContrastCheck[]
+  hiddenCount: number
+} {
+  if (isExpanded(audit.type)) {
+    return {
+      conflicts: audit.conflicts,
+      regressions: audit.contrastRegressions,
+      hiddenCount: 0,
+    }
+  }
+
+  const totalCount = audit.conflicts.length + audit.contrastRegressions.length
+  if (totalCount <= MAX_COLLAPSED_ISSUES) {
+    return {
+      conflicts: audit.conflicts,
+      regressions: audit.contrastRegressions,
+      hiddenCount: 0,
+    }
+  }
+
+  const reservedRegressions = Math.min(audit.contrastRegressions.length, 1)
+  const conflictSlots = Math.min(audit.conflicts.length, MAX_COLLAPSED_ISSUES - reservedRegressions)
+  const regressionSlots = Math.min(
+    audit.contrastRegressions.length,
+    MAX_COLLAPSED_ISSUES - conflictSlots,
+  )
+
+  return {
+    conflicts: audit.conflicts.slice(0, conflictSlots),
+    regressions: audit.contrastRegressions.slice(0, regressionSlots),
+    hiddenCount: totalCount - conflictSlots - regressionSlots,
+  }
+}
+
+function formatModeStatus(audit: CvdTypeAudit): string {
+  const parts: string[] = []
+  if (audit.conflicts.length > 0) {
+    parts.push(formatCount(audit.conflicts.length, 'conflict', 'conflicts'))
+  }
+  if (audit.contrastRegressions.length > 0) {
+    parts.push(formatCount(audit.contrastRegressions.length, 'AA drop', 'AA drops'))
+  }
+
+  return parts.length > 0 ? parts.join(' · ') : 'Pass'
 }
 
 function getConflictingKeys(audit: CvdTypeAudit, group: 'brand' | 'status'): Set<string> {
@@ -141,6 +208,7 @@ function formatCount(count: number, singular: string, plural: string): string {
 <template>
   <div class="cvd-audit">
     <p class="visually-hidden" role="status">{{ statusAnnouncement }}</p>
+
     <div
       ref="summaryRef"
       tabindex="-1"
@@ -157,22 +225,24 @@ function formatCount(count: number, singular: string, plural: string): string {
           <p class="cvd-summary__title">
             {{
               summary.isSafe
-                ? '0 color-vision issues — distinguishable across all 4 modes'
-                : `${formatCount(summary.totalIssues, 'color-vision issue', 'color-vision issues')} across all 4 vision modes`
+                ? '0 color-vision issues — all 4 modes look distinct'
+                : `${formatCount(summary.totalIssues, 'color-vision issue', 'color-vision issues')} across ${formatCount(summary.affectedModes, 'mode', 'modes')}`
             }}
           </p>
-          <p class="cvd-summary__meta">
-            <span>{{ formatCount(summary.brandConflicts, 'brand conflict', 'brand conflicts') }}</span>
-            <span aria-hidden="true">&middot;</span>
-            <span>{{ formatCount(summary.statusConflicts, 'status conflict', 'status conflicts') }}</span>
-            <span aria-hidden="true">&middot;</span>
-            <span>{{ formatCount(summary.contrastRegressions, 'WCAG drop', 'WCAG drops') }}</span>
+          <p v-if="summary.breakdownParts.length > 0" class="cvd-summary__meta">
+            <template v-for="(part, index) in summary.breakdownParts" :key="part">
+              <span v-if="index > 0" aria-hidden="true">&middot;</span>
+              <span>{{ part }}</span>
+            </template>
           </p>
           <p class="cvd-summary__hint">{{ autoFixHint }}</p>
         </div>
       </div>
 
-      <div class="cvd-summary__actions">
+      <div
+        v-if="!summary.isSafe || store.canUndoCvdFix || store.visionSimulation !== 'normal'"
+        class="cvd-summary__actions"
+      >
         <button
           v-if="!summary.isSafe"
           ref="autoFixButtonRef"
@@ -210,133 +280,69 @@ function formatCount(count: number, singular: string, plural: string): string {
         v-for="audit in store.cvdAudits"
         :key="audit.type"
         class="cvd-card"
-        :class="{ 'cvd-card--active': isPreviewing(audit.type) }"
+        :class="{
+          'cvd-card--active': isPreviewing(audit.type),
+          'cvd-card--expanded': isExpanded(audit.type),
+        }"
       >
         <div class="cvd-card__header">
           <div class="cvd-card__heading">
             <div class="cvd-card__title-row">
               <h3 class="cvd-card__title">{{ audit.metadata.label }}</h3>
               <span class="cvd-card__tag">{{ audit.metadata.shortLabel }}</span>
-              <span class="cvd-card__prevalence">{{ audit.metadata.prevalence }}</span>
+              <span
+                class="cvd-pill"
+                :class="hasIssues(audit) ? 'cvd-pill--warn' : 'cvd-pill--pass'"
+              >
+                <component
+                  :is="hasIssues(audit) ? TriangleAlert : CircleCheck"
+                  class="cvd-pill__icon"
+                  aria-hidden="true"
+                />
+                {{ formatModeStatus(audit) }}
+              </span>
             </div>
-            <p class="cvd-card__description">{{ audit.metadata.description }}</p>
           </div>
 
-          <AppChipButton
-            :variant="isPreviewing(audit.type) ? 'background' : 'surface'"
-            class="cvd-card__preview-btn"
-            :class="{ 'cvd-card__preview-btn--active': isPreviewing(audit.type) }"
-            :aria-pressed="isPreviewing(audit.type)"
-            @click="togglePreview(audit.type)"
-          >
-            <Eye class="cvd-card__btn-icon" aria-hidden="true" />
-            <span>{{ isPreviewing(audit.type) ? 'Previewing' : 'Preview' }}</span>
-            <span class="visually-hidden"> {{ audit.metadata.label }}</span>
-          </AppChipButton>
-        </div>
-
-        <div class="cvd-card__badges">
-          <span
-            class="cvd-pill"
-            :class="audit.isDistinguishable ? 'cvd-pill--pass' : 'cvd-pill--warn'"
-          >
-            <component
-              :is="audit.isDistinguishable ? CircleCheck : TriangleAlert"
-              class="cvd-pill__icon"
-              aria-hidden="true"
-            />
-            {{
-              audit.isDistinguishable
-                ? `All pairs distinguishable (ΔE₀₀ ≥ ${audit.threshold})`
-                : formatCount(audit.conflicts.length, 'color conflict', 'color conflicts')
-            }}
-          </span>
-
-          <span v-if="audit.contrastRegressions.length > 0" class="cvd-pill cvd-pill--fail">
-            <TriangleAlert class="cvd-pill__icon" aria-hidden="true" />
-            {{ formatCount(audit.contrastRegressions.length, 'WCAG AA drop', 'WCAG AA drops') }}
-          </span>
-
-          <span v-if="!audit.metadata.isDichromacy" class="cvd-pill cvd-pill--neutral">
-            Grayscale luminance check (min &Delta;E&#8320;&#8320; {{ audit.threshold }})
-          </span>
-        </div>
-
-        <div class="cvd-card__strips">
-          <div class="cvd-strip">
-            <span class="cvd-strip__label">Brand</span>
-            <ul class="cvd-strip__swatches" role="list">
-              <li
-                v-for="swatch in audit.brandSwatches"
-                :key="swatch.key"
-                class="cvd-swatch"
-                :class="{
-                  'cvd-swatch--conflict': getConflictingKeys(audit, 'brand').has(swatch.key),
-                }"
-              >
-                <span
-                  class="cvd-swatch__chip"
-                  :style="{ backgroundColor: swatch.simulatedHex }"
-                  aria-hidden="true"
-                >
-                  <span class="cvd-swatch__orig" :style="{ backgroundColor: swatch.hex }" />
-                </span>
-                <span class="cvd-swatch__name">{{ swatch.label }}</span>
-                <TriangleAlert
-                  v-if="getConflictingKeys(audit, 'brand').has(swatch.key)"
-                  class="cvd-swatch__warn"
-                  aria-hidden="true"
-                />
-              </li>
-            </ul>
-          </div>
-
-          <div class="cvd-strip">
-            <span class="cvd-strip__label">Status</span>
-            <ul class="cvd-strip__swatches" role="list">
-              <li
-                v-for="swatch in audit.statusSwatches"
-                :key="swatch.key"
-                class="cvd-swatch"
-                :class="{
-                  'cvd-swatch--conflict': getConflictingKeys(audit, 'status').has(swatch.key),
-                }"
-              >
-                <span
-                  class="cvd-swatch__chip"
-                  :style="{ backgroundColor: swatch.simulatedHex }"
-                  aria-hidden="true"
-                >
-                  <span class="cvd-swatch__orig" :style="{ backgroundColor: swatch.hex }" />
-                </span>
-                <span class="cvd-swatch__name">{{ swatch.label }}</span>
-                <TriangleAlert
-                  v-if="getConflictingKeys(audit, 'status').has(swatch.key)"
-                  class="cvd-swatch__warn"
-                  aria-hidden="true"
-                />
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        <div v-if="audit.conflicts.length > 0" class="cvd-card__section">
-          <div class="cvd-card__section-bar">
-            <span class="cvd-card__section-label">Why these pairs collide</span>
+          <div class="cvd-card__actions">
             <AppChipButton
-              v-if="audit.brandConflicts.length > 0"
-              variant="ghost"
-              class="cvd-card__tune-btn"
-              @click="emit('open-tune')"
+              :variant="isPreviewing(audit.type) ? 'background' : 'surface'"
+              class="cvd-card__preview-btn"
+              :class="{ 'cvd-card__preview-btn--active': isPreviewing(audit.type) }"
+              :aria-pressed="isPreviewing(audit.type)"
+              @click="togglePreview(audit.type)"
             >
-              <SlidersHorizontal class="cvd-card__btn-icon" aria-hidden="true" />
-              Adjust in Tune
+              <Eye class="cvd-card__btn-icon" aria-hidden="true" />
+              <span>{{ isPreviewing(audit.type) ? 'Previewing' : 'Preview' }}</span>
+              <span class="visually-hidden"> {{ audit.metadata.label }}</span>
+            </AppChipButton>
+
+            <AppChipButton
+              variant="ghost"
+              class="cvd-card__details-btn"
+              :aria-expanded="isExpanded(audit.type)"
+              :aria-controls="`cvd-details-${audit.type}`"
+              @click="toggleDetails(audit.type)"
+            >
+              <span>{{ isExpanded(audit.type) ? 'Hide' : 'Details' }}</span>
+              <ChevronDown
+                class="cvd-card__chevron"
+                :class="{ 'cvd-card__chevron--open': isExpanded(audit.type) }"
+                aria-hidden="true"
+              />
+              <span class="visually-hidden"> {{ audit.metadata.label }} details</span>
             </AppChipButton>
           </div>
+        </div>
 
-          <ul class="cvd-conflict-list" role="list">
+        <div v-if="hasIssues(audit)" class="cvd-issues">
+          <ul
+            v-if="getVisibleIssues(audit).conflicts.length > 0"
+            class="cvd-conflict-list"
+            role="list"
+          >
             <li
-              v-for="conflict in audit.conflicts"
+              v-for="conflict in getVisibleIssues(audit).conflicts"
               :key="`${conflict.group}-${conflict.roleA.key}-${conflict.roleB.key}`"
               class="cvd-conflict"
             >
@@ -360,21 +366,28 @@ function formatCount(count: number, singular: string, plural: string): string {
                 >
                   {{ conflict.severityLabel }}
                 </span>
-                <span class="cvd-conflict__group">{{ conflict.group }}</span>
-                <span class="cvd-conflict__delta">
-                  &Delta;E&#8320;&#8320; {{ conflict.distance.toFixed(1) }} / {{ conflict.threshold }}
+                <span v-if="isExpanded(audit.type)" class="cvd-conflict__group">
+                  {{ conflict.group }}
                 </span>
               </div>
-              <p class="cvd-conflict__explain">{{ conflict.explanation }}</p>
+
+              <details v-if="isExpanded(audit.type)" class="cvd-tech-note">
+                <summary class="cvd-tech-note__summary">
+                  Why? (&Delta;E&#8320;&#8320; {{ conflict.distance.toFixed(1) }} /
+                  {{ conflict.threshold }})
+                </summary>
+                <p class="cvd-conflict__explain">{{ conflict.explanation }}</p>
+              </details>
             </li>
           </ul>
-        </div>
 
-        <div v-if="audit.contrastRegressions.length > 0" class="cvd-card__section">
-          <span class="cvd-card__section-label">WCAG AA contrast drops</span>
-          <ul class="cvd-regression-list" role="list">
+          <ul
+            v-if="getVisibleIssues(audit).regressions.length > 0"
+            class="cvd-regression-list"
+            role="list"
+          >
             <li
-              v-for="check in audit.contrastRegressions"
+              v-for="check in getVisibleIssues(audit).regressions"
               :key="check.label"
               class="cvd-regression"
             >
@@ -395,42 +408,152 @@ function formatCount(count: number, singular: string, plural: string): string {
                 </span>
                 <span class="cvd-regression__badge">Fail</span>
               </div>
-              <p class="cvd-regression__explain">
-                {{ describeContrastRegression(check, audit.type) }}
-              </p>
+
+              <details v-if="isExpanded(audit.type)" class="cvd-tech-note">
+                <summary class="cvd-tech-note__summary">Technical reason</summary>
+                <p class="cvd-regression__explain">
+                  {{ describeContrastRegression(check, audit.type) }}
+                </p>
+              </details>
             </li>
           </ul>
+
+          <button
+            v-if="getVisibleIssues(audit).hiddenCount > 0"
+            type="button"
+            class="cvd-issues__more"
+            @click="toggleDetails(audit.type)"
+          >
+            +{{ formatCount(getVisibleIssues(audit).hiddenCount, 'more issue', 'more issues') }} —
+            show all in Details
+          </button>
         </div>
 
-        <div v-if="audit.crossGroupOverlaps.length > 0" class="cvd-card__section">
-          <span class="cvd-card__section-label cvd-card__section-label--info">
-            <Info class="cvd-card__info-icon" aria-hidden="true" />
-            Brand &harr; Status overlaps (advisory)
-          </span>
-          <ul class="cvd-overlap-list" role="list">
-            <li
-              v-for="overlap in audit.crossGroupOverlaps"
-              :key="`${overlap.roleA.key}-${overlap.roleB.key}`"
-              class="cvd-overlap"
+        <div
+          v-if="isExpanded(audit.type)"
+          :id="`cvd-details-${audit.type}`"
+          class="cvd-card__details"
+        >
+          <div class="cvd-card__meta-row">
+            <p class="cvd-card__description">
+              {{ audit.metadata.description }}
+              <span class="cvd-card__prevalence">({{ audit.metadata.prevalence }})</span>
+            </p>
+            <AppChipButton
+              v-if="audit.brandConflicts.length > 0"
+              variant="ghost"
+              class="cvd-card__tune-btn"
+              @click="emit('open-tune')"
             >
-              <span class="cvd-conflict__dots" aria-hidden="true">
-                <span
-                  class="cvd-conflict__dot"
-                  :style="{ backgroundColor: overlap.roleA.simulatedHex }"
-                />
-                <span
-                  class="cvd-conflict__dot"
-                  :style="{ backgroundColor: overlap.roleB.simulatedHex }"
-                />
+              <SlidersHorizontal class="cvd-card__btn-icon" aria-hidden="true" />
+              Adjust in Tune
+            </AppChipButton>
+          </div>
+
+          <div class="cvd-card__strips">
+            <div class="cvd-strips-header">
+              <span class="cvd-strips-header__title">Simulated vs. original colors</span>
+              <span class="cvd-strips-header__legend">Top: simulated &middot; Bottom: original</span>
+            </div>
+
+            <div class="cvd-strip">
+              <span class="cvd-strip__label">Brand</span>
+              <ul class="cvd-strip__swatches" role="list">
+                <li
+                  v-for="swatch in audit.brandSwatches"
+                  :key="swatch.key"
+                  class="cvd-swatch"
+                  :class="{
+                    'cvd-swatch--conflict': getConflictingKeys(audit, 'brand').has(swatch.key),
+                  }"
+                  :title="`${swatch.label}: ${swatch.simulatedHex} simulated (original ${swatch.hex})`"
+                >
+                  <span
+                    class="cvd-swatch__chip"
+                    :style="{ backgroundColor: swatch.simulatedHex }"
+                    aria-hidden="true"
+                  >
+                    <span class="cvd-swatch__orig" :style="{ backgroundColor: swatch.hex }" />
+                  </span>
+                  <span class="cvd-swatch__name">{{ swatch.label }}</span>
+                  <TriangleAlert
+                    v-if="getConflictingKeys(audit, 'brand').has(swatch.key)"
+                    class="cvd-swatch__warn"
+                    aria-hidden="true"
+                  />
+                </li>
+              </ul>
+            </div>
+
+            <div class="cvd-strip">
+              <span class="cvd-strip__label">Status</span>
+              <ul class="cvd-strip__swatches" role="list">
+                <li
+                  v-for="swatch in audit.statusSwatches"
+                  :key="swatch.key"
+                  class="cvd-swatch"
+                  :class="{
+                    'cvd-swatch--conflict': getConflictingKeys(audit, 'status').has(swatch.key),
+                  }"
+                  :title="`${swatch.label}: ${swatch.simulatedHex} simulated (original ${swatch.hex})`"
+                >
+                  <span
+                    class="cvd-swatch__chip"
+                    :style="{ backgroundColor: swatch.simulatedHex }"
+                    aria-hidden="true"
+                  >
+                    <span class="cvd-swatch__orig" :style="{ backgroundColor: swatch.hex }" />
+                  </span>
+                  <span class="cvd-swatch__name">{{ swatch.label }}</span>
+                  <TriangleAlert
+                    v-if="getConflictingKeys(audit, 'status').has(swatch.key)"
+                    class="cvd-swatch__warn"
+                    aria-hidden="true"
+                  />
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <details v-if="audit.crossGroupOverlaps.length > 0" class="cvd-advisory">
+            <summary class="cvd-advisory__summary">
+              <Info class="cvd-card__info-icon" aria-hidden="true" />
+              <span>
+                {{
+                  formatCount(
+                    audit.crossGroupOverlaps.length,
+                    'advisory brand ↔ status overlap',
+                    'advisory brand ↔ status overlaps',
+                  )
+                }}
               </span>
-              <span class="cvd-overlap__pair">
-                {{ overlap.roleA.label }} &harr; {{ overlap.roleB.label }}
-              </span>
-              <span class="cvd-overlap__delta">
-                &Delta;E&#8320;&#8320; {{ overlap.distance.toFixed(1) }}
-              </span>
-            </li>
-          </ul>
+            </summary>
+
+            <ul class="cvd-overlap-list" role="list">
+              <li
+                v-for="overlap in audit.crossGroupOverlaps"
+                :key="`${overlap.roleA.key}-${overlap.roleB.key}`"
+                class="cvd-overlap"
+              >
+                <span class="cvd-conflict__dots" aria-hidden="true">
+                  <span
+                    class="cvd-conflict__dot"
+                    :style="{ backgroundColor: overlap.roleA.simulatedHex }"
+                  />
+                  <span
+                    class="cvd-conflict__dot"
+                    :style="{ backgroundColor: overlap.roleB.simulatedHex }"
+                  />
+                </span>
+                <span class="cvd-overlap__pair">
+                  {{ overlap.roleA.label }} &harr; {{ overlap.roleB.label }}
+                </span>
+                <span class="cvd-overlap__delta">
+                  &Delta;E&#8320;&#8320; {{ overlap.distance.toFixed(1) }}
+                </span>
+              </li>
+            </ul>
+          </details>
         </div>
       </li>
     </ul>
@@ -565,8 +688,8 @@ function formatCount(count: number, singular: string, plural: string): string {
 }
 
 .cvd-summary__hint {
-  margin: 0.1rem 0 0;
-  font-size: 0.74rem;
+  margin: 0.08rem 0 0;
+  font-size: 0.73rem;
   line-height: 1.4;
   color: var(--text-secondary);
 }
@@ -612,7 +735,7 @@ function formatCount(count: number, singular: string, plural: string): string {
 .cvd-list {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.55rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -621,8 +744,8 @@ function formatCount(count: number, singular: string, plural: string): string {
 .cvd-card {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
-  padding: 0.8rem 0.85rem;
+  gap: 0.55rem;
+  padding: 0.72rem 0.85rem;
   border-radius: var(--radius-md);
   border: 1px solid var(--border-subtle);
   background-color: var(--color-surface);
@@ -636,9 +759,10 @@ function formatCount(count: number, singular: string, plural: string): string {
 
 .cvd-card__header {
   display: flex;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 0.6rem;
+  gap: 0.5rem 0.65rem;
 }
 
 .cvd-card__heading {
@@ -646,6 +770,7 @@ function formatCount(count: number, singular: string, plural: string): string {
   flex-direction: column;
   gap: 0.2rem;
   min-width: 0;
+  flex: 1 1 12rem;
 }
 
 .cvd-card__title-row {
@@ -664,7 +789,7 @@ function formatCount(count: number, singular: string, plural: string): string {
 }
 
 .cvd-card__tag {
-  padding: 0.1rem 0.4rem;
+  padding: 0.08rem 0.38rem;
   border-radius: var(--radius-xs);
   border: 1px solid var(--border-subtle);
   background-color: var(--surface-subtle);
@@ -673,20 +798,10 @@ function formatCount(count: number, singular: string, plural: string): string {
   color: var(--text-secondary);
 }
 
-.cvd-card__prevalence {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  color: var(--text-muted);
-}
-
-.cvd-card__description {
-  margin: 0;
-  font-size: 0.75rem;
-  line-height: 1.45;
-  color: var(--text-secondary);
-}
-
-.cvd-card__preview-btn {
+.cvd-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   flex-shrink: 0;
 }
 
@@ -702,33 +817,39 @@ function formatCount(count: number, singular: string, plural: string): string {
   color: var(--color-on-primary);
 }
 
-.cvd-card__btn-icon {
+.cvd-card__details-btn {
+  padding-inline: 0.55rem;
+}
+
+.cvd-card__btn-icon,
+.cvd-card__chevron {
   width: 0.78rem;
   height: 0.78rem;
   flex-shrink: 0;
 }
 
-.cvd-card__badges {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.35rem;
+.cvd-card__chevron {
+  transition: transform 0.15s ease;
+}
+
+.cvd-card__chevron--open {
+  transform: rotate(180deg);
 }
 
 .cvd-pill {
   display: inline-flex;
   align-items: center;
-  gap: 0.3rem;
-  padding: 0.16rem 0.48rem;
+  gap: 0.26rem;
+  padding: 0.12rem 0.44rem;
   border-radius: var(--radius-pill);
   font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-size: 0.65rem;
   font-weight: 600;
 }
 
 .cvd-pill__icon {
-  width: 0.72rem;
-  height: 0.72rem;
+  width: 0.7rem;
+  height: 0.7rem;
   flex-shrink: 0;
 }
 
@@ -754,20 +875,57 @@ function formatCount(count: number, singular: string, plural: string): string {
   color: color-mix(in oklab, var(--color-warning) var(--status-text-weight), var(--color-text));
 }
 
-.cvd-pill--fail {
-  background-color: color-mix(
-    in oklab,
-    var(--color-error) var(--status-bg-weight),
-    var(--color-surface)
-  );
-  border: 1px solid
-    color-mix(in oklab, var(--color-error) var(--status-border-weight), transparent);
-  color: color-mix(in oklab, var(--color-error) var(--status-text-weight), var(--color-text));
+.cvd-issues {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-subtle);
 }
 
-.cvd-pill--neutral {
-  background-color: var(--surface-subtle);
-  border: 1px solid var(--border-subtle);
+.cvd-issues__more {
+  align-self: flex-start;
+  padding: 0.15rem 0;
+  border: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--accent-text);
+  cursor: pointer;
+}
+
+.cvd-issues__more:hover {
+  text-decoration: underline;
+}
+
+.cvd-card__details {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cvd-card__meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem 0.65rem;
+}
+
+.cvd-card__description {
+  flex: 1 1 14rem;
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.cvd-card__prevalence {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
   color: var(--text-muted);
 }
 
@@ -775,6 +933,26 @@ function formatCount(count: number, singular: string, plural: string): string {
   display: flex;
   flex-direction: column;
   gap: 0.45rem;
+}
+
+.cvd-strips-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.25rem 0.6rem;
+}
+
+.cvd-strips-header__title {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.cvd-strips-header__legend {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--text-muted);
 }
 
 .cvd-strip {
@@ -817,8 +995,8 @@ function formatCount(count: number, singular: string, plural: string): string {
 .cvd-swatch__chip {
   position: relative;
   display: inline-block;
-  width: 1.25rem;
-  height: 1.25rem;
+  width: 1.4rem;
+  height: 1.4rem;
   border-radius: var(--radius-xs);
   border: 1px solid color-mix(in oklab, var(--color-text) 16%, transparent);
   overflow: hidden;
@@ -829,8 +1007,8 @@ function formatCount(count: number, singular: string, plural: string): string {
 .cvd-swatch__orig {
   position: absolute;
   inset: auto 0 0 0;
-  height: 0.28rem;
-  border-top: 1px solid rgb(255 255 255 / 0.35);
+  height: 0.42rem;
+  border-top: 1px solid rgb(255 255 255 / 0.4);
 }
 
 .cvd-swatch__name {
@@ -847,35 +1025,6 @@ function formatCount(count: number, singular: string, plural: string): string {
   color: color-mix(in oklab, var(--color-warning) var(--status-text-weight), var(--color-text));
 }
 
-.cvd-card__section {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding-top: 0.6rem;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.cvd-card__section-bar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-}
-
-.cvd-card__section-label {
-  font-family: var(--font-sans);
-  font-size: 0.72rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-}
-
-.cvd-card__section-label--info {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  color: var(--text-muted);
-}
-
 .cvd-card__info-icon {
   width: 0.76rem;
   height: 0.76rem;
@@ -883,6 +1032,7 @@ function formatCount(count: number, singular: string, plural: string): string {
 }
 
 .cvd-card__tune-btn {
+  flex-shrink: 0;
   min-height: 1.65rem;
   padding: 0.15rem 0.5rem;
   font-size: 0.72rem;
@@ -892,51 +1042,18 @@ function formatCount(count: number, singular: string, plural: string): string {
 .cvd-regression-list {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.cvd-overlap-list {
-  display: flex;
-  flex-wrap: wrap;
   gap: 0.35rem;
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.cvd-overlap {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.22rem 0.5rem;
-  border-radius: var(--radius-sm);
-  border: 1px dashed var(--border-default);
-  background-color: var(--surface-subtle);
-  font-size: 0.71rem;
-  color: var(--text-secondary);
-}
-
-.cvd-overlap__pair {
-  font-weight: 500;
-  color: var(--color-text);
-}
-
-.cvd-overlap__delta {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-muted);
 }
 
 .cvd-conflict,
 .cvd-regression {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.5rem 0.6rem;
+  gap: 0.28rem;
+  padding: 0.42rem 0.55rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--border-subtle);
   background-color: var(--color-background);
@@ -947,7 +1064,7 @@ function formatCount(count: number, singular: string, plural: string): string {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.35rem 0.45rem;
+  gap: 0.32rem 0.45rem;
   font-size: 0.74rem;
 }
 
@@ -1003,6 +1120,7 @@ function formatCount(count: number, singular: string, plural: string): string {
 }
 
 .cvd-conflict__group {
+  margin-left: auto;
   font-family: var(--font-mono);
   font-size: 0.63rem;
   text-transform: uppercase;
@@ -1010,19 +1128,24 @@ function formatCount(count: number, singular: string, plural: string): string {
   color: var(--text-muted);
 }
 
-.cvd-conflict__delta,
-.cvd-regression__ratio {
-  margin-left: auto;
+.cvd-tech-note__summary {
+  display: inline-flex;
+  align-items: center;
   font-family: var(--font-mono);
   font-size: 0.67rem;
-  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cvd-tech-note__summary:hover {
+  color: var(--accent-text);
 }
 
 .cvd-conflict__explain,
 .cvd-regression__explain {
-  margin: 0;
-  font-size: 0.73rem;
+  margin: 0.3rem 0 0;
+  font-size: 0.72rem;
   line-height: 1.45;
   color: var(--text-secondary);
 }
@@ -1042,6 +1165,14 @@ function formatCount(count: number, singular: string, plural: string): string {
   forced-color-adjust: none;
 }
 
+.cvd-regression__ratio {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+
 .cvd-regression__badge {
   padding: 0.1rem 0.38rem;
   border-radius: var(--radius-pill);
@@ -1056,6 +1187,60 @@ function formatCount(count: number, singular: string, plural: string): string {
   font-family: var(--font-mono);
   font-size: 0.63rem;
   font-weight: 600;
+}
+
+.cvd-advisory {
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.cvd-advisory__summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  font-family: var(--font-sans);
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.cvd-advisory__summary:hover {
+  color: var(--text-secondary);
+}
+
+.cvd-overlap-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cvd-overlap {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-default);
+  background-color: var(--surface-subtle);
+  font-size: 0.71rem;
+  color: var(--text-secondary);
+}
+
+.cvd-overlap__pair {
+  font-weight: 500;
+  color: var(--color-text);
+}
+
+.cvd-overlap__delta {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }
 
 .cvd-methodology {
@@ -1112,7 +1297,7 @@ function formatCount(count: number, singular: string, plural: string): string {
     gap: 0.3rem;
   }
 
-  .cvd-conflict__delta,
+  .cvd-conflict__group,
   .cvd-regression__ratio {
     margin-left: 0;
   }

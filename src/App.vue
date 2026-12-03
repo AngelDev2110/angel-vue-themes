@@ -245,8 +245,7 @@ useThemeInjector()
                 <div>
                   <h2 class="section-heading">Color vision &amp; blindness</h2>
                   <p class="section-caption">
-                    Check distinguishability across brand and status roles, inspect WCAG drops under
-                    CVD, and simulate directly on the live preview.
+                    Spot confusing color pairs, check contrast drops, and preview all 4 vision modes.
                   </p>
                 </div>
               </div>
