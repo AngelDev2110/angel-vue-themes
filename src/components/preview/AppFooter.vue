@@ -32,7 +32,7 @@
 
 @media (min-width: 80rem) {
   .app-footer__inner {
-    padding: 1.15rem 2rem;
+    padding: 0.7rem 2rem;
   }
 }
 </style>
