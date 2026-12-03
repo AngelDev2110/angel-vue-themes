@@ -70,6 +70,13 @@ function moveActiveOption(delta: number) {
 }
 
 function onTriggerKeydown(event: KeyboardEvent) {
+  const normalizedKey = event.key.toLowerCase()
+  if ((normalizedKey === 'escape' || normalizedKey === 'esc') && isMenuOpen.value) {
+    event.preventDefault()
+    closeMenu()
+    return
+  }
+
   if (event.key === 'Tab' && isMenuOpen.value) {
     closeMenu()
     return
@@ -87,10 +94,26 @@ function onTriggerKeydown(event: KeyboardEvent) {
     return
   }
 
-  if (isMenuOpen.value && (event.key === 'Enter' || event.key === ' ')) {
+  if (isMenuOpen.value && event.key === 'Home') {
     event.preventDefault()
-    const selected = THEME_MODE_OPTIONS[activeIndex.value]
-    if (selected) onThemeModeChange(selected.value)
+    activeIndex.value = 0
+    return
+  }
+
+  if (isMenuOpen.value && event.key === 'End') {
+    event.preventDefault()
+    activeIndex.value = THEME_MODE_OPTIONS.length - 1
+    return
+  }
+
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault()
+    if (isMenuOpen.value) {
+      const selected = THEME_MODE_OPTIONS[activeIndex.value]
+      if (selected) onThemeModeChange(selected.value)
+    } else {
+      openMenu()
+    }
   }
 }
 
@@ -125,8 +148,9 @@ function onDropdownFocusout(event: FocusEvent) {
         :aria-activedescendant="activeOptionId"
         aria-labelledby="theme-mode theme-mode-value"
         @click="toggleMenu"
-        @keydown.esc="closeMenu"
         @keydown="onTriggerKeydown"
+        @keypress.enter.prevent
+        @keyup.space.prevent
       >
         <component :is="currentOption.icon" class="theme-mode-toggle__icon" aria-hidden="true" />
         <span id="theme-mode-value" class="theme-mode-toggle__trigger-label">{{
@@ -145,6 +169,7 @@ function onDropdownFocusout(event: FocusEvent) {
         class="theme-mode-toggle__menu"
         role="listbox"
         aria-labelledby="theme-mode"
+        @mousedown.prevent
       >
         <li
           v-for="(option, index) in THEME_MODE_OPTIONS"
@@ -214,6 +239,7 @@ function onDropdownFocusout(event: FocusEvent) {
   right: 0;
   z-index: 20;
   min-width: 8.5rem;
+  max-width: calc(100vw - 1.5rem);
   margin: 0;
   padding: 0.3rem;
   list-style: none;
