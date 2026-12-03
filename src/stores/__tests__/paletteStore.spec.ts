@@ -502,4 +502,35 @@ describe('usePaletteStore', () => {
     expect(store.dichromacyIssueCount).toBeGreaterThan(0)
     expect(store.canUndoCvdFix).toBe(false)
   })
+
+  it('removes no-op zero fine-tune adjustments and scopes active count and saves to current harmony slots', () => {
+    const store = usePaletteStore()
+    store.setHarmonyType('monochromatic')
+    store.setFineTuneAdjustment(4, { l: 0.1, c: 0, h: 0 })
+
+    expect(store.activeFineTuneCount).toBe(1)
+
+    store.setHarmonyType('complementary')
+    expect(store.activeFineTuneCount).toBe(0)
+
+    store.saveCurrentPalette()
+    expect(store.savedPalettes[0]?.fineTuneAdjustments).toEqual({})
+
+    store.setHarmonyType('monochromatic')
+    expect(store.activeFineTuneCount).toBe(1)
+
+    store.setFineTuneAdjustment(4, { l: 0, c: 0, h: 0 })
+    expect(store.fineTuneAdjustments).toEqual({})
+    expect(store.activeFineTuneCount).toBe(0)
+  })
+
+  it('does not duplicate primary and primary-1 contrast checks in monochromatic mode', () => {
+    const store = usePaletteStore()
+    store.setHarmonyType('monochromatic')
+
+    const labels = store.contrastChecks.map((check) => check.label)
+    expect(labels).not.toContain('Primary')
+    expect(labels).toContain('Primary 1')
+    expect(labels).toContain('Primary 5')
+  })
 })

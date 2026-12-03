@@ -21,6 +21,7 @@ import { generateAccessibleStatusRoles, generateStatusRoles } from '../composabl
 import { generateOnColorRoles } from '../composables/useOnColorRoles'
 import {
   applyAdjustment,
+  isAdjusted,
   NO_ADJUSTMENT,
   type OklchAdjustment,
 } from '../composables/useColorFineTuning'
@@ -77,6 +78,28 @@ const RANDOM_LIGHTNESS_SPAN = 0.18
 const RANDOM_CHROMA_MIN = 0.11
 const RANDOM_CHROMA_SPAN = 0.09
 const FULL_HUE_DEGREES = 360
+
+function cloneFineTuneAdjustments(adjustments: FineTuneAdjustments): FineTuneAdjustments {
+  return Object.fromEntries(
+    Object.entries(adjustments).map(([index, adjustment]) => [Number(index), { ...adjustment }]),
+  )
+}
+
+function pickActiveFineTuneAdjustments(
+  adjustments: FineTuneAdjustments,
+  paletteLength: number,
+): FineTuneAdjustments {
+  const active: FineTuneAdjustments = {}
+
+  for (let index = 0; index < paletteLength; index++) {
+    const adjustment = adjustments[index]
+    if (adjustment && isAdjusted(adjustment)) {
+      active[index] = { ...adjustment }
+    }
+  }
+
+  return active
+}
 
 export const usePaletteStore = defineStore('palette', () => {
   const baseColor = ref(DEFAULT_BASE_COLOR)
@@ -145,18 +168,41 @@ export const usePaletteStore = defineStore('palette', () => {
   const lightThemeVariables = computed(() => buildThemeVariables('light'))
   const darkThemeVariables = computed(() => buildThemeVariables('dark'))
 
+  const activeFineTuneAdjustments = computed(() =>
+    pickActiveFineTuneAdjustments(fineTuneAdjustments.value, paletteOklch.value.length),
+  )
+
+  const activeFineTuneCount = computed(() => Object.keys(activeFineTuneAdjustments.value).length)
+
+  const brandRoleEntries = computed<ColorRoleEntry[]>(() => {
+    const roleNames = getPaletteRoleNames(harmonyType.value, palette.value.length)
+
+    return palette.value.map((hex, index) => {
+      const key = roleNames[index] ?? `color-${index + 1}`
+
+      return { key, label: formatRoleLabel(key), hex }
+    })
+  })
+
+  const statusRoleEntries = computed<ColorRoleEntry[]>(() =>
+    Object.entries(statusPalette.value).map(([key, hex]) => ({
+      key,
+      label: formatRoleLabel(key),
+      hex,
+    })),
+  )
+
   const contrastPairs = computed<ContrastPairInput[]>(() => {
-    const fills = { ...semanticPalette.value, ...statusPalette.value }
-    const rolePairs = Object.entries(fills).map(([role, background]) => {
-      const foreground = onColorPalette.value[`on-${role}`]
+    const rolePairs = [...brandRoleEntries.value, ...statusRoleEntries.value].map((entry) => {
+      const foreground = onColorPalette.value[`on-${entry.key}`]
       if (foreground === undefined) {
-        throw new Error(`Missing on-color for role "${role}"`)
+        throw new Error(`Missing on-color for role "${entry.key}"`)
       }
 
       return {
-        label: formatRoleLabel(role),
+        label: entry.label,
         foreground,
-        background,
+        background: entry.hex,
         isRoleCheck: true,
       }
     })
@@ -201,24 +247,6 @@ export const usePaletteStore = defineStore('palette', () => {
 
   const simulatedThemeVariables = computed(() =>
     simulatePaletteVariables(themeVariables.value, visionSimulation.value),
-  )
-
-  const brandRoleEntries = computed<ColorRoleEntry[]>(() => {
-    const roleNames = getPaletteRoleNames(harmonyType.value, palette.value.length)
-
-    return palette.value.map((hex, index) => {
-      const key = roleNames[index] ?? `color-${index + 1}`
-
-      return { key, label: formatRoleLabel(key), hex }
-    })
-  })
-
-  const statusRoleEntries = computed<ColorRoleEntry[]>(() =>
-    Object.entries(statusPalette.value).map(([key, hex]) => ({
-      key,
-      label: formatRoleLabel(key),
-      hex,
-    })),
   )
 
   const cvdAudits = computed<CvdTypeAudit[]>(() =>
@@ -302,8 +330,13 @@ export const usePaletteStore = defineStore('palette', () => {
   }
 
   function setFineTuneAdjustment(index: number, adjustment: OklchAdjustment) {
+    if (!isAdjusted(adjustment)) {
+      resetFineTuneAdjustment(index)
+      return
+    }
+
     clearCvdFixSnapshot()
-    fineTuneAdjustments.value = { ...fineTuneAdjustments.value, [index]: adjustment }
+    fineTuneAdjustments.value = { ...fineTuneAdjustments.value, [index]: { ...adjustment } }
   }
 
   function resetFineTuneAdjustment(index: number) {
@@ -339,7 +372,7 @@ export const usePaletteStore = defineStore('palette', () => {
 
     lastCvdFixSnapshot.value = {
       statusHueMode: statusHueMode.value,
-      fineTuneAdjustments: { ...fineTuneAdjustments.value },
+      fineTuneAdjustments: cloneFineTuneAdjustments(fineTuneAdjustments.value),
     }
 
     if (needsStatusFix) {
@@ -356,16 +389,21 @@ export const usePaletteStore = defineStore('palette', () => {
 
     const snapshot = lastCvdFixSnapshot.value
     statusHueMode.value = snapshot.statusHueMode
-    fineTuneAdjustments.value = { ...snapshot.fineTuneAdjustments }
+    fineTuneAdjustments.value = cloneFineTuneAdjustments(snapshot.fineTuneAdjustments)
     lastCvdFixSnapshot.value = null
   }
 
   function isSameAsCurrentPalette(saved: SavedPalette) {
+    const savedActiveAdjustments = pickActiveFineTuneAdjustments(
+      saved.fineTuneAdjustments ?? {},
+      paletteOklch.value.length,
+    )
+
     return (
       saved.baseColor === baseColor.value &&
       saved.harmonyType === harmonyType.value &&
       saved.statusHueMode === statusHueMode.value &&
-      JSON.stringify(saved.fineTuneAdjustments) === JSON.stringify(fineTuneAdjustments.value)
+      JSON.stringify(savedActiveAdjustments) === JSON.stringify(activeFineTuneAdjustments.value)
     )
   }
 
@@ -389,7 +427,7 @@ export const usePaletteStore = defineStore('palette', () => {
       baseColor: baseColor.value,
       harmonyType: harmonyType.value,
       statusHueMode: statusHueMode.value,
-      fineTuneAdjustments: fineTuneAdjustments.value,
+      fineTuneAdjustments: activeFineTuneAdjustments.value,
       savedAt: new Date().toISOString(),
     }
 
@@ -403,7 +441,7 @@ export const usePaletteStore = defineStore('palette', () => {
     setBaseColor(entry.baseColor)
     setHarmonyType(entry.harmonyType)
     setStatusHueMode(entry.statusHueMode)
-    fineTuneAdjustments.value = entry.fineTuneAdjustments ?? {}
+    fineTuneAdjustments.value = cloneFineTuneAdjustments(entry.fineTuneAdjustments ?? {})
   }
 
   function deleteSavedPalette(id: string) {
@@ -428,6 +466,8 @@ export const usePaletteStore = defineStore('palette', () => {
     statusHueMode,
     history,
     fineTuneAdjustments,
+    activeFineTuneAdjustments,
+    activeFineTuneCount,
     visionSimulation,
     savedPalettes,
     paletteOklch,

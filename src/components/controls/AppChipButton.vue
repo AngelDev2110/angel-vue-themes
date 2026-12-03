@@ -35,6 +35,8 @@ withDefaults(
   font-size: 0.8125rem;
   font-weight: 500;
   line-height: 1;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   user-select: none;
   transition:
