@@ -1,4 +1,4 @@
-import { watch } from 'vue'
+import { onScopeDispose, watch } from 'vue'
 import { usePaletteStore } from '../stores/paletteStore'
 
 const COLOR_VARIABLE_PREFIX = '--color-'
@@ -52,4 +52,11 @@ export function useThemeInjector(target: HTMLElement = document.documentElement)
     },
     { immediate: true },
   )
+
+  onScopeDispose(() => {
+    if (pendingFrame !== null) {
+      cancelAnimationFrame(pendingFrame)
+      pendingFrame = null
+    }
+  })
 }

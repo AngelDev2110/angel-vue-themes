@@ -60,4 +60,21 @@ describe('PaletteSwatches', () => {
 
     wrapper.unmount()
   })
+
+  it('marks only the clicked swatch as copied when multiple swatches share the same hex', async () => {
+    const execCommand = vi.fn<Document['execCommand']>().mockReturnValue(true)
+    document.execCommand = execCommand
+    const store = usePaletteStore()
+    store.setHarmonyType('monochromatic')
+    store.setBaseColor('#ffffff')
+    const wrapper = mount(PaletteSwatches, { attachTo: document.body })
+
+    const copyButtons = wrapper.findAll('.specimen__copy')
+    await copyButtons[0]?.trigger('click')
+
+    expect(copyButtons[0]?.attributes('aria-label')).toBe('Copied')
+    expect(copyButtons[1]?.attributes('aria-label')).toBe('Copy #ffffff')
+
+    wrapper.unmount()
+  })
 })

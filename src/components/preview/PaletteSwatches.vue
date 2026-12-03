@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useClipboard } from '@vueuse/core'
 import { Copy, Check } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
-import { hexToOklch } from '../../composables/useColorMath'
+import { hexToOklch, roundHue } from '../../composables/useColorMath'
 import { formatRoleLabel, getPaletteRoleNames } from '../../composables/useSemanticPalette'
 
 const store = usePaletteStore()
+const copiedIndex = ref<number | null>(null)
 
 const specimens = computed(() => {
   const roleNames = getPaletteRoleNames(store.harmonyType, store.palette.length)
@@ -22,7 +23,7 @@ const specimens = computed(() => {
       hex,
       l: oklch.l.toFixed(2),
       c: oklch.c.toFixed(2),
-      h: Math.round(oklch.h),
+      h: roundHue(oklch.h),
     }
   })
 })
@@ -33,6 +34,15 @@ const {
   text: copiedText,
   isSupported: isCopySupported,
 } = useClipboard({ legacy: true })
+
+function onCopySwatch(hex: string, index: number) {
+  copiedIndex.value = index
+  copy(hex)
+}
+
+function isSwatchCopied(hex: string, index: number): boolean {
+  return copied.value && copiedText.value === hex && copiedIndex.value === index
+}
 </script>
 
 <template>
@@ -56,11 +66,13 @@ const {
             v-if="isCopySupported"
             type="button"
             class="specimen__copy"
-            :aria-label="copied && copiedText === specimen.hex ? 'Copied' : `Copy ${specimen.hex}`"
-            @click="copy(specimen.hex)"
+            :aria-label="
+              isSwatchCopied(specimen.hex, specimen.index) ? 'Copied' : `Copy ${specimen.hex}`
+            "
+            @click="onCopySwatch(specimen.hex, specimen.index)"
           >
             <component
-              :is="copied && copiedText === specimen.hex ? Check : Copy"
+              :is="isSwatchCopied(specimen.hex, specimen.index) ? Check : Copy"
               class="specimen__copy-icon"
               aria-hidden="true"
             />

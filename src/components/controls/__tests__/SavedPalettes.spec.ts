@@ -96,4 +96,26 @@ describe('SavedPalettes', () => {
     expect(saveButton.text()).toContain('Saved')
     expect(saveButton.attributes('disabled')).toBeDefined()
   })
+
+  it('cancels pending delete confirmation on Escape and moves focus to Save when the last entry is deleted', async () => {
+    const store = usePaletteStore()
+    store.saveCurrentPalette()
+    const wrapper = mount(SavedPalettes, { attachTo: document.body })
+    const deleteButton = wrapper.get('.saved-palette__delete')
+
+    await deleteButton.trigger('click')
+    expect(wrapper.find('.saved-palette__delete-confirm').exists()).toBe(true)
+
+    await deleteButton.trigger('keydown.esc')
+    expect(wrapper.find('.saved-palette__delete-confirm').exists()).toBe(false)
+
+    await deleteButton.trigger('click')
+    await deleteButton.trigger('click')
+    await wrapper.vm.$nextTick()
+
+    expect(store.savedPalettes).toEqual([])
+    expect(document.activeElement).toBe(wrapper.get('.saved-palettes__save').element)
+
+    wrapper.unmount()
+  })
 })

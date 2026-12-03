@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { BookmarkPlus, Check, Trash2 } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
@@ -12,6 +12,7 @@ const store = usePaletteStore()
 const pendingDeleteId = ref<string | null>(null)
 const statusAnnouncement = ref('')
 const listRef = ref<HTMLElement | null>(null)
+const saveButtonRef = ref<InstanceType<typeof AppChipButton> | null>(null)
 
 onClickOutside(listRef, () => {
   pendingDeleteId.value = null
@@ -26,13 +27,18 @@ const SAVED_AT_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
 
 const savedAtFormatter = new Intl.DateTimeFormat(undefined, SAVED_AT_FORMAT_OPTIONS)
 
+function formatSavedAt(savedAt: string): string {
+  const parsed = new Date(savedAt)
+  return Number.isNaN(parsed.getTime()) ? '' : savedAtFormatter.format(parsed)
+}
+
 const savedPalettePreviews = computed(() =>
   store.savedPalettes.map((saved) => ({
     ...saved,
     swatches: generateHarmony(saved.harmonyType, hexToOklch(saved.baseColor)).map((oklch, index) =>
       oklchToHex(applyAdjustment(oklch, saved.fineTuneAdjustments?.[index] ?? NO_ADJUSTMENT)),
     ),
-    savedAtLabel: savedAtFormatter.format(new Date(saved.savedAt)),
+    savedAtLabel: formatSavedAt(saved.savedAt),
   })),
 )
 
@@ -47,16 +53,29 @@ function onLoad(id: string) {
   statusAnnouncement.value = 'Saved palette loaded.'
 }
 
-function onDeleteClick(id: string) {
+async function onDeleteClick(id: string) {
   if (pendingDeleteId.value !== id) {
     pendingDeleteId.value = id
     statusAnnouncement.value = 'Press delete again to permanently remove this palette.'
     return
   }
 
+  const deletedIndex = store.savedPalettes.findIndex((saved) => saved.id === id)
   store.deleteSavedPalette(id)
   pendingDeleteId.value = null
   statusAnnouncement.value = 'Saved palette deleted.'
+
+  await nextTick()
+  const remainingLoadButtons = listRef.value?.querySelectorAll<HTMLButtonElement>(
+    '.saved-palette__load',
+  )
+  if (remainingLoadButtons && remainingLoadButtons.length > 0) {
+    const nextFocusIndex = Math.min(Math.max(deletedIndex, 0), remainingLoadButtons.length - 1)
+    remainingLoadButtons[nextFocusIndex]?.focus()
+    return
+  }
+
+  ;(saveButtonRef.value?.$el as HTMLElement | undefined)?.focus()
 }
 </script>
 
@@ -65,6 +84,7 @@ function onDeleteClick(id: string) {
     <div class="saved-palettes__header">
       <h2 class="saved-palettes__label">Saved palettes</h2>
       <AppChipButton
+        ref="saveButtonRef"
         class="saved-palettes__save"
         :disabled="store.isCurrentPaletteSaved"
         @click="onSave"
@@ -113,6 +133,7 @@ function onDeleteClick(id: string) {
               : `Delete palette saved ${saved.savedAtLabel}`
           "
           @click="onDeleteClick(saved.id)"
+          @keydown.esc="pendingDeleteId = null"
         >
           <Trash2
             v-if="pendingDeleteId !== saved.id"
