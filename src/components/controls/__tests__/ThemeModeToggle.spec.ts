@@ -127,8 +127,49 @@ describe('ThemeModeToggle', () => {
     await trigger.trigger('keydown', { key: 'ArrowDown' })
     await trigger.trigger('keydown', { key: 'Enter' })
 
+    const enterKeypress = new KeyboardEvent('keypress', {
+      key: 'Enter',
+      bubbles: true,
+      cancelable: true,
+    })
+    trigger.element.dispatchEvent(enterKeypress)
+    expect(enterKeypress.defaultPrevented).toBe(true)
+
     expect(store.themeModePreference).toBe('dark')
     expect(wrapper.find('[role="listbox"]').exists()).toBe(false)
+
+    wrapper.unmount()
+  })
+
+  it('prevents mousedown blur on dropdown options and supports Home and End keys', async () => {
+    const wrapper = mount(ThemeModeToggle, { attachTo: document.body })
+    const store = usePaletteStore()
+    const trigger = wrapper.get('.theme-mode-toggle__trigger')
+
+    ;(trigger.element as HTMLElement).focus()
+    await trigger.trigger('click')
+
+    const lightOption = wrapper
+      .findAll('[role="option"]')
+      .find((option) => option.text() === 'light')
+    expect(lightOption).toBeTruthy()
+
+    const mousedownEvent = new MouseEvent('mousedown', { bubbles: true, cancelable: true })
+    lightOption!.element.dispatchEvent(mousedownEvent)
+    expect(mousedownEvent.defaultPrevented).toBe(true)
+
+    await lightOption!.trigger('click')
+    expect(store.themeModePreference).toBe('light')
+
+    await trigger.trigger('click')
+    await trigger.trigger('keydown', { key: 'End' })
+    await trigger.trigger('keydown', { key: 'Enter' })
+    expect(store.themeModePreference).toBe('auto')
+
+    await trigger.trigger('click')
+    await trigger.trigger('keydown', { key: 'Home' })
+    await trigger.trigger('keydown', { key: 'Enter' })
+    expect(store.themeModePreference).toBe('light')
 
     wrapper.unmount()
   })

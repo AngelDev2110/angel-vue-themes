@@ -48,7 +48,7 @@ const wheelColors = computed(() =>
   store.palette.map((hex, index) => ({ label: String(index), hex })),
 )
 
-const adjustedCount = computed(() => Object.keys(store.fineTuneAdjustments).length)
+const adjustedCount = computed(() => store.activeFineTuneCount)
 
 const failingContrastCount = computed(
   () => store.activeContrastChecks.filter((check) => check.level === 'Fail').length,
@@ -78,6 +78,12 @@ function onTabKeydown(event: KeyboardEvent, currentIndex: number) {
 
   selectTab(nextTab.id)
   tabButtonRefs.value[nextIndex]?.focus()
+}
+
+async function onOpenTune() {
+  selectTab('tune')
+  await nextTick()
+  ;(document.getElementById('fine-tune-0-l') ?? document.getElementById('tab-tune'))?.focus()
 }
 
 async function onResetAllFineTuneAdjustments() {
@@ -246,7 +252,7 @@ useThemeInjector()
               </div>
               <ColorBlindnessAudit
                 v-if="mountedTabs.has('vision')"
-                @open-tune="selectTab('tune')"
+                @open-tune="onOpenTune"
               />
             </div>
 

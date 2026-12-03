@@ -80,11 +80,26 @@ const summary = computed(() => {
 })
 
 const autoFixHint = computed(() => {
+  const statusLabels = new Set(
+    store.cvdAudits[0]?.statusSwatches.map((swatch) => swatch.label) ?? [],
+  )
+  const brandLabels = new Set(store.cvdAudits[0]?.brandSwatches.map((swatch) => swatch.label) ?? [])
+  const hasStatusFix = store.cvdAudits.some(
+    (audit) =>
+      audit.statusConflicts.length > 0 ||
+      audit.contrastRegressions.some((check) => statusLabels.has(check.label)),
+  )
+  const hasBrandFix = store.cvdAudits.some(
+    (audit) =>
+      audit.brandConflicts.length > 0 ||
+      audit.contrastRegressions.some((check) => brandLabels.has(check.label)),
+  )
+
   const parts: string[] = []
-  if (summary.value.statusConflicts > 0 || summary.value.contrastRegressions > 0) {
+  if (hasStatusFix) {
     parts.push('switches status hues to CVD-safe')
   }
-  if (summary.value.brandConflicts > 0) {
+  if (hasBrandFix) {
     parts.push('fine-tunes brand lightness & hue separation')
   }
 

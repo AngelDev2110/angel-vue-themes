@@ -10,6 +10,7 @@ import {
   NO_ADJUSTMENT,
   type OklchAdjustment,
 } from '../../composables/useColorFineTuning'
+import { roundHue } from '../../composables/useColorMath'
 import { formatRoleLabel, getPaletteRoleNames } from '../../composables/useSemanticPalette'
 import AppChipButton from './AppChipButton.vue'
 
@@ -24,7 +25,7 @@ const MAX_CHROMA = 0.4
 const CHROMA_STEP = 0.01
 
 const MIN_HUE = 0
-const MAX_HUE = 360
+const MAX_HUE = 359
 const HUE_STEP = 1
 
 const FULL_HUE_CIRCLE = 360
@@ -49,7 +50,7 @@ const specimens = computed<Specimen[]>(() => {
   return store.paletteOklch.map((base, index) => {
     const adjustment = store.fineTuneAdjustments[index] ?? NO_ADJUSTMENT
     const l = Math.min(MAX_LIGHTNESS, Math.max(MIN_LIGHTNESS, base.l + adjustment.l))
-    const c = Math.max(MIN_CHROMA, base.c + adjustment.c)
+    const c = Math.min(MAX_CHROMA, Math.max(MIN_CHROMA, base.c + adjustment.c))
     const h = (((base.h + adjustment.h) % FULL_HUE_CIRCLE) + FULL_HUE_CIRCLE) % FULL_HUE_CIRCLE
     const role = roleNames[index] ?? `color-${index + 1}`
 
@@ -162,18 +163,18 @@ async function onResetRole(index: number) {
           <div class="fine-tuner__slider">
             <label :for="`fine-tune-${specimen.index}-h`" class="fine-tuner__slider-meta">
               <span class="fine-tuner__slider-name">Hue</span>
-              <span class="fine-tuner__slider-value">{{ Math.round(specimen.h) }}&deg;</span>
+              <span class="fine-tuner__slider-value">{{ roundHue(specimen.h) }}&deg;</span>
             </label>
             <input
               :id="`fine-tune-${specimen.index}-h`"
               type="range"
               class="fine-tuner__range"
               :aria-label="`${specimen.roleLabel} Hue`"
-              :aria-valuetext="`${Math.round(specimen.h)} degrees`"
+              :aria-valuetext="`${roundHue(specimen.h)} degrees`"
               :min="MIN_HUE"
               :max="MAX_HUE"
               :step="HUE_STEP"
-              :value="specimen.h"
+              :value="roundHue(specimen.h)"
               :style="{
                 '--slider-track': specimen.hueTrack,
                 '--slider-thumb': specimen.hex,

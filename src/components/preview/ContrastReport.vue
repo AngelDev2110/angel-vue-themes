@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { onClickOutside } from '@vueuse/core'
 import { RotateCcw } from '@lucide/vue'
 import { usePaletteStore } from '../../stores/paletteStore'
@@ -42,6 +42,14 @@ function closePopover() {
   openCheckLabel.value = null
 }
 
+function onItemEscape(event: KeyboardEvent) {
+  if (!openCheckLabel.value) return
+  event.preventDefault()
+  const item = event.currentTarget as HTMLElement | null
+  closePopover()
+  item?.querySelector<HTMLButtonElement>('.contrast-check__trigger')?.focus()
+}
+
 function onListFocusout(event: FocusEvent) {
   if (!openCheckLabel.value) return
   const nextTarget = event.relatedTarget as Node | null
@@ -62,6 +70,15 @@ const activeCvdMeta = computed(() =>
   store.visionSimulation === 'normal' ? null : CVD_METADATA[store.visionSimulation],
 )
 const checks = computed(() => store.activeContrastChecks)
+
+watch(checks, (nextChecks) => {
+  if (
+    openCheckLabel.value &&
+    !nextChecks.some((check) => check.label === openCheckLabel.value)
+  ) {
+    openCheckLabel.value = null
+  }
+})
 
 const roleCheckLabels = computed(() =>
   store.activeContrastChecks
@@ -86,13 +103,17 @@ const roleCheckLabels = computed(() =>
     </div>
 
     <ul ref="listRef" class="contrast-report__list" role="list" @focusout="onListFocusout">
-      <li v-for="check in checks" :key="check.label" class="contrast-check">
+      <li
+        v-for="check in checks"
+        :key="check.label"
+        class="contrast-check"
+        @keydown.esc="onItemEscape"
+      >
         <AppChipButton
           class="contrast-check__trigger"
           :aria-expanded="openCheckLabel === check.label"
           :aria-controls="openCheckLabel === check.label ? toPopoverId(check.label) : undefined"
           @click="toggleCheck(check.label, $event)"
-          @keydown.esc="closePopover"
         >
           <span
             class="contrast-check__sample"
@@ -117,6 +138,7 @@ const roleCheckLabels = computed(() =>
         <div
           v-if="openCheckLabel === check.label"
           :id="toPopoverId(check.label)"
+          tabindex="-1"
           class="contrast-check__popover"
           :class="{ 'contrast-check__popover--align-end': alignEnd }"
         >

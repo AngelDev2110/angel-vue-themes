@@ -6,6 +6,9 @@ import { usePaletteStore } from '../../stores/paletteStore'
 import { VISION_MODE_OPTIONS, type VisionSimulationMode } from '../../composables/useColorBlindness'
 import AppChipButton from './AppChipButton.vue'
 
+const MENU_MIN_WIDTH_PX = 216
+const VIEWPORT_EDGE_MARGIN_PX = 16
+
 const store = usePaletteStore()
 const instanceId = useId()
 const labelId = `vision-sim-label-${instanceId}`
@@ -13,6 +16,7 @@ const valueId = `vision-sim-value-${instanceId}`
 const menuId = `vision-sim-menu-${instanceId}`
 
 const isMenuOpen = ref(false)
+const alignStart = ref(false)
 const activeIndex = ref(0)
 const dropdownRef = ref<HTMLElement | null>(null)
 const triggerRef = ref<InstanceType<typeof AppChipButton> | null>(null)
@@ -43,8 +47,21 @@ onClickOutside(dropdownRef, () => {
   isMenuOpen.value = false
 })
 
+function updateMenuAlignment() {
+  const triggerElement = triggerRef.value?.$el as HTMLElement | undefined
+  if (!triggerElement) {
+    alignStart.value = false
+    return
+  }
+
+  const triggerRect = triggerElement.getBoundingClientRect()
+  alignStart.value =
+    triggerRect.right > 0 && triggerRect.right - MENU_MIN_WIDTH_PX < VIEWPORT_EDGE_MARGIN_PX
+}
+
 function openMenu() {
   activeIndex.value = currentOptionIndex.value
+  updateMenuAlignment()
   isMenuOpen.value = true
 }
 
@@ -76,6 +93,13 @@ function moveActiveOption(delta: number) {
 }
 
 function onTriggerKeydown(event: KeyboardEvent) {
+  const normalizedKey = event.key.toLowerCase()
+  if ((normalizedKey === 'escape' || normalizedKey === 'esc') && isMenuOpen.value) {
+    event.preventDefault()
+    closeMenu()
+    return
+  }
+
   if (event.key === 'Tab' && isMenuOpen.value) {
     closeMenu()
     return
@@ -105,10 +129,14 @@ function onTriggerKeydown(event: KeyboardEvent) {
     return
   }
 
-  if (isMenuOpen.value && (event.key === 'Enter' || event.key === ' ')) {
+  if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault()
-    const selected = VISION_MODE_OPTIONS[activeIndex.value]
-    if (selected) selectMode(selected.value)
+    if (isMenuOpen.value) {
+      const selected = VISION_MODE_OPTIONS[activeIndex.value]
+      if (selected) selectMode(selected.value)
+    } else {
+      openMenu()
+    }
   }
 }
 
@@ -136,8 +164,9 @@ function onDropdownFocusout(event: FocusEvent) {
       :aria-activedescendant="activeOptionId"
       :aria-labelledby="`${labelId} ${valueId}`"
       @click="toggleMenu"
-      @keydown.esc="closeMenu"
       @keydown="onTriggerKeydown"
+      @keypress.enter.prevent
+      @keyup.space.prevent
     >
       <Eye class="vision-control__icon" aria-hidden="true" />
       <span :id="valueId" class="vision-control__label">{{ currentOption.label }}</span>
@@ -152,8 +181,10 @@ function onDropdownFocusout(event: FocusEvent) {
       v-if="isMenuOpen"
       :id="menuId"
       class="vision-control__menu"
+      :class="{ 'vision-control__menu--align-start': alignStart }"
       role="listbox"
       :aria-labelledby="labelId"
+      @mousedown.prevent
     >
       <li
         v-for="(option, index) in VISION_MODE_OPTIONS"
@@ -231,6 +262,7 @@ function onDropdownFocusout(event: FocusEvent) {
   right: 0;
   z-index: 30;
   min-width: 13.5rem;
+  max-width: calc(100vw - 2rem);
   margin: 0;
   padding: 0.3rem;
   list-style: none;
@@ -238,6 +270,11 @@ function onDropdownFocusout(event: FocusEvent) {
   border: 1px solid var(--border-default);
   background-color: var(--color-surface);
   box-shadow: var(--shadow-popover);
+}
+
+.vision-control__menu--align-start {
+  left: 0;
+  right: auto;
 }
 
 .vision-control__item {

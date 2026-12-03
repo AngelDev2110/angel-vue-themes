@@ -120,4 +120,32 @@ describe('ColorPicker', () => {
     const recentButtons = wrapper.findAll('[aria-label^="Restore recent color "]')
     expect(recentButtons).toHaveLength(6)
   })
+
+  it('lets users type and backspace 6-digit hex values without premature 3-digit expansion', async () => {
+    const wrapper = mount(ColorPicker)
+    const store = usePaletteStore()
+    const hexInput = wrapper.get('#base-color-hex')
+
+    for (const partial of ['#', '#1', '#12', '#123', '#1234', '#12345']) {
+      await hexInput.setValue(partial)
+      expect((hexInput.element as HTMLInputElement).value).toBe(partial)
+      expect(store.baseColor).toBe('#3366cc')
+    }
+
+    await hexInput.setValue('#123456')
+    expect(store.baseColor).toBe('#123456')
+
+    for (const partial of ['#12345', '#1234', '#123', '#12', '#1']) {
+      await hexInput.setValue(partial)
+      expect((hexInput.element as HTMLInputElement).value).toBe(partial)
+    }
+
+    await hexInput.setValue('#0f8')
+    await hexInput.trigger('keydown.enter')
+    expect(store.baseColor).toBe('#00ff88')
+    expect((hexInput.element as HTMLInputElement).value).toBe('#00ff88')
+
+    await hexInput.setValue(' #1d8a68 ')
+    expect(store.baseColor).toBe('#1d8a68')
+  })
 })

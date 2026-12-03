@@ -61,4 +61,16 @@ describe('PaletteFineTuner', () => {
     expect(store.palette[0]).toBe(originalHex)
     expect(wrapper.find('.fine-tuner__reset').exists()).toBe(false)
   })
+
+  it('caps the hue slider at 359 so the thumb does not wrap back to 0 at the maximum edge', async () => {
+    const wrapper = mount(PaletteFineTuner)
+    const hueSlider = wrapper.findAll('.fine-tuner__row input[type="range"]')[2]
+    if (!hueSlider) throw new Error('Expected a hue slider')
+
+    expect(hueSlider.attributes('max')).toBe('359')
+
+    await hueSlider.setValue('359')
+    expect((hueSlider.element as HTMLInputElement).value).toBe('359')
+    expect(hueSlider.attributes('aria-valuetext')).toBe('359 degrees')
+  })
 })

@@ -186,4 +186,43 @@ describe('ContrastReport', () => {
 
     wrapper.unmount()
   })
+
+  it('keeps the popover open when focus enters it and restores focus to its trigger on Escape', async () => {
+    const wrapper = mount(ContrastReport, { attachTo: document.body })
+    const primaryCheck = findCheck(wrapper, 'Primary')
+    const trigger = primaryCheck.get('.contrast-check__trigger')
+
+    ;(trigger.element as HTMLElement).focus()
+    await trigger.trigger('click')
+
+    const popover = primaryCheck.get('.contrast-check__popover')
+    expect(popover.attributes('tabindex')).toBe('-1')
+
+    await trigger.trigger('focusout', { relatedTarget: popover.element })
+    expect(primaryCheck.find('.contrast-check__popover').exists()).toBe(true)
+
+    ;(popover.element as HTMLElement).focus()
+    await popover.trigger('keydown.esc')
+    expect(primaryCheck.find('.contrast-check__popover').exists()).toBe(false)
+    expect(document.activeElement).toBe(trigger.element)
+
+    wrapper.unmount()
+  })
+
+  it('clears the open popover when the active harmony removes that role', async () => {
+    const store = usePaletteStore()
+    const wrapper = mount(ContrastReport)
+    const secondaryCheck = findCheck(wrapper, 'Secondary')
+
+    await secondaryCheck.get('.contrast-check__trigger').trigger('click')
+    expect(wrapper.find('.contrast-check__popover').exists()).toBe(true)
+
+    store.setHarmonyType('monochromatic')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.contrast-check__popover').exists()).toBe(false)
+
+    store.setHarmonyType('complementary')
+    await wrapper.vm.$nextTick()
+    expect(wrapper.find('.contrast-check__popover').exists()).toBe(false)
+  })
 })
